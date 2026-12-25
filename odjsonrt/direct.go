@@ -3,6 +3,7 @@
 package odjsonrt
 
 import (
+	"cmp"
 	jsonv1 "encoding/json"
 	"encoding/json/jsontext"
 	jsonv2 "encoding/json/v2"
@@ -59,6 +60,10 @@ type directLayout struct {
 	// ModeV2HTML, which is what that call's reformat would have made of
 	// the value.
 	encV1Flags [2]uint64
+	// decV1Flags is the word its Unmarshal carries, and v1dec whether the
+	// self-test took it.
+	decV1Flags [2]uint64
+	v1dec      bool
 	v1         bool
 }
 
@@ -235,11 +240,14 @@ func calibrateDirect() (l directLayout) {
 	}
 	// encoding/json's Marshal calls the same method with its own flag word.
 	// The value it makes of the bytes is checked by the self-test below;
-	// here only the word is recorded. Its decode is left to the public
-	// path: those flags allow what the strict parsers refuse.
+	// here only the word is recorded.
 	p.reset()
 	if out, err := jsonv1.Marshal(directProbeV{}); err == nil && string(out) == doc && p.encOK && p.encFlags != l.encDefaultFlags {
 		l.encV1Flags, l.v1 = p.encFlags, true
+	}
+	p.reset()
+	if err := jsonv1.Unmarshal([]byte(" "+doc+" "), &directProbeV{}); err == nil && p.decOK && p.decFlags != l.decDefaultFlags {
+		l.decV1Flags, l.v1dec = p.decFlags, true
 	}
 
 	// Now run the direct path itself and require the same answers as the
@@ -249,10 +257,10 @@ func calibrateDirect() (l directLayout) {
 	direct = l
 	defer func() { direct = directLayout{} }()
 	f := &directFast{}
-	if out, err := jsonv2.Marshal(f); err != nil || string(out) != doc || f.took != 1 {
+	if out, err := jsonv2.Marshal(f); err != nil || string(out) != doc || f.Took != 1 {
 		return directFail("top-level marshal")
 	}
-	if err := jsonv2.Unmarshal([]byte(" "+doc+" \n"), f); err != nil || f.took != 2 {
+	if err := jsonv2.Unmarshal([]byte(" "+doc+" \n"), f); err != nil || f.Took != 2 {
 		return directFail("top-level unmarshal")
 	}
 	if err := jsonv2.Unmarshal([]byte(doc+" x"), f); err == nil {
@@ -266,16 +274,16 @@ func calibrateDirect() (l directLayout) {
 		M map[string]*directFast `json:"m"`
 		V directFast             `json:"v"`
 	}
-	f.took = 0
+	f.Took = 0
 	nested := `{"a":[` + doc + `,` + doc + `],"m":{"k":` + doc + `},"v":` + doc + `}`
 	if out, err := jsonv2.Marshal(outer{A: []*directFast{f, f}, M: map[string]*directFast{"k": f}, V: *f}); err != nil ||
-		string(out) != nested || f.took != 3 {
+		string(out) != nested || f.Took != 3 {
 		return directFail("nested marshal")
 	}
-	f.took = 0
+	f.Took = 0
 	var o outer
-	if err := jsonv2.Unmarshal([]byte(strings.ReplaceAll(nested, ",", " , ")), &o); err != nil || f.took != 0 ||
-		len(o.A) != 2 || o.A[0].took != 1 || o.A[1].took != 1 || o.M["k"].took != 1 || o.V.took != 1 {
+	if err := jsonv2.Unmarshal([]byte(strings.ReplaceAll(nested, ",", " , ")), &o); err != nil || f.Took != 0 ||
+		len(o.A) != 2 || o.A[0].Took != 1 || o.A[1].Took != 1 || o.M["k"].Took != 1 || o.V.Took != 1 {
 		return directFail("nested unmarshal")
 	}
 	// Malformed nested input is refused, by the public path or by the
@@ -288,6 +296,27 @@ func calibrateDirect() (l directLayout) {
 		var m map[string]*directFast
 		if err := jsonv2.Unmarshal([]byte(bad), &m); err == nil {
 			return directFail("malformed map accepted")
+		}
+	}
+	if l.v1dec {
+		// What makes it right to read under those flags without checking
+		// anything is that encoding/json has the whole input validated
+		// before the first method is called; so none may be called for an
+		// input that is not a document.
+		for _, bad := range []string{doc[:5], doc + " x", doc[:9] + "]", `{"a":[01]}`, `{"a":"\x01"}`} {
+			f.Took = 0
+			if err := jsonv1.Unmarshal([]byte(bad), f); err == nil || f.Took != 0 {
+				return directFail("v1 unmarshal does not validate first")
+			}
+		}
+		f.Took = 0
+		if err := jsonv1.Unmarshal([]byte(" "+doc+" \n"), f); err != nil || f.Took != 1 {
+			return directFail("v1 top-level unmarshal")
+		}
+		var o outer
+		if err := jsonv1.Unmarshal([]byte(strings.ReplaceAll(nested, ",", " , ")), &o); err != nil ||
+			len(o.A) != 2 || o.A[0].Took != 1 || o.A[1].Took != 1 || o.M["k"].Took != 1 || o.V.Took != 1 {
+			return directFail("v1 nested unmarshal")
 		}
 	}
 	if l.v1 {
@@ -395,11 +424,11 @@ func (*directProbeV) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 
 // directFast exercises the Begin/End pairs the way generated code does, and
 // counts how often the direct path was taken.
-type directFast struct{ took int }
+type directFast struct{ Took int }
 
 func (f *directFast) MarshalJSONTo(enc *jsontext.Encoder) error {
 	if buf, m, ok := BeginDirectEncodeMode(enc); ok && m == ModeV2 {
-		f.took++
+		f.Took++
 		EndDirectEncode(enc, append(buf, `{"a":[1,"b",null]}`...))
 		return nil
 	}
@@ -407,10 +436,10 @@ func (f *directFast) MarshalJSONTo(enc *jsontext.Encoder) error {
 }
 
 func (f *directFast) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
-	if data, p, ok := BeginDirectDecodeAt(dec); ok {
-		f.took++
+	if data, p, strict, ok := BeginDirectDecodeMode(dec); ok {
+		f.Took++
 		p = SkipSpace(data, p)
-		end, err := SkipValueStrict(data, p)
+		end, err := SkipValueV2(data, p, strict)
 		if err != nil {
 			return err
 		}
@@ -518,19 +547,60 @@ func EndDirectEncode(enc *jsontext.Encoder, buf []byte) {
 // from that offset and reports its end to [EndDirectDecodeAt]. The bytes
 // have not been validated by anyone: the caller must reject what jsontext
 // would have, invalid UTF-8 and duplicate names included.
+//
+// Generated code before odjson 0.4 called it; what came after calls
+// [BeginDirectDecodeMode].
 func BeginDirectDecodeAt(dec *jsontext.Decoder) ([]byte, int, bool) {
-	buf, _, pos, ok := beginDirectDecode(dec)
+	buf, _, pos, ok := beginDirectDecode(dec, direct.decDefaultFlags)
 	return buf, pos, ok
+}
+
+// BeginDirectDecodeMode is [BeginDirectDecodeAt] that also says yes under
+// encoding/json's Unmarshal and Decoder. strict is whether the bytes still
+// need json/v2's checks, and is false there: those calls have the whole
+// input validated, by the options they carry, before the first method runs,
+// and those options allow the invalid UTF-8 and the duplicate names a strict
+// parser would refuse. A caller whose parse fails has to hand the error to
+// [FailDirectDecode].
+func BeginDirectDecodeMode(dec *jsontext.Decoder) (data []byte, p int, strict, ok bool) {
+	if !direct.ok {
+		return nil, 0, true, false
+	}
+	flags := *flagsAt(unsafe.Pointer(dec), direct.decFlags)
+	if direct.v1dec && flags == direct.decV1Flags {
+		data, _, p, ok = beginDirectDecode(dec, flags)
+		return data, p, false, ok
+	}
+	data, _, p, ok = beginDirectDecode(dec, direct.decDefaultFlags)
+	return data, p, true, ok
+}
+
+// FailDirectDecode returns the error to report for a value a
+// [BeginDirectDecodeMode] caller failed to parse at p. Under encoding/json's
+// options it leaves dec where reading the value whole would have: past it.
+func FailDirectDecode(dec *jsontext.Decoder, data []byte, p int, strict bool, err error) error {
+	if strict {
+		return err
+	}
+	end, serr := SkipValue(data, p)
+	if serr != nil {
+		// Only a decoder driven by hand gets here, its input not having been
+		// validated by anyone.
+		_, rerr := dec.ReadValue()
+		return cmp.Or(rerr, err)
+	}
+	EndDirectDecodeAt(dec, p, end)
+	return err
 }
 
 // beginDirectDecode is the check behind [BeginDirectDecodeAt]; it also
 // returns the end of the previous value, where the unread input begins.
-func beginDirectDecode(dec *jsontext.Decoder) (buf []byte, base, pos int, ok bool) {
+func beginDirectDecode(dec *jsontext.Decoder, flags [2]uint64) (buf []byte, base, pos int, ok bool) {
 	if !direct.ok {
 		return nil, 0, 0, false
 	}
 	p := unsafe.Pointer(dec)
-	if *flagsAt(p, direct.decFlags) != direct.decDefaultFlags || *ifaceAt(p, direct.decRd) != nil {
+	if *flagsAt(p, direct.decFlags) != flags || *ifaceAt(p, direct.decRd) != nil {
 		return nil, 0, 0, false
 	}
 	e := *u64At(p, direct.decLast)
@@ -583,7 +653,7 @@ func BeginDirectDecode(dec *jsontext.Decoder) ([]byte, bool) {
 	if dec.StackDepth() != 0 {
 		return nil, false
 	}
-	buf, base, _, ok := beginDirectDecode(dec)
+	buf, base, _, ok := beginDirectDecode(dec, direct.decDefaultFlags)
 	if !ok {
 		return nil, false
 	}

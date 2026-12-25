@@ -32,3 +32,13 @@ func EndDirectDecode(dec *jsontext.Decoder, end int) {}
 
 // DirectEnabled reports whether the direct path is active in this binary.
 func DirectEnabled() bool { return false }
+
+// BeginDirectDecodeMode always declines in this build.
+func BeginDirectDecodeMode(dec *jsontext.Decoder) (data []byte, p int, strict, ok bool) {
+	return nil, 0, true, false
+}
+
+// FailDirectDecode has nothing to undo in this build.
+func FailDirectDecode(dec *jsontext.Decoder, data []byte, p int, strict bool, err error) error {
+	return err
+}

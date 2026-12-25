@@ -324,13 +324,15 @@ func (v *Raw) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	sc := odjsonrt.GetStringCache()
 	var err error
 	// Under a plain json.Unmarshal the value is parsed straight out of
-	// the decoder's buffer at any depth; see odjsonrt.BeginDirectDecodeAt
-	// for what qualifies. Nobody has validated those bytes, so
-	// odjsonParseV2 rejects what jsontext would have.
-	if data, p, ok := odjsonrt.BeginDirectDecodeAt(dec); ok {
+	// the decoder's buffer at any depth; see odjsonrt.BeginDirectDecodeMode
+	// for what qualifies. Where nobody has validated those bytes yet,
+	// strict has odjsonParseV2 reject what jsontext would have.
+	if data, p, strict, ok := odjsonrt.BeginDirectDecodeMode(dec); ok {
 		var end int
-		if end, err = v.odjsonParseV2(data, p, sc, true); err == nil {
+		if end, err = v.odjsonParseV2(data, p, sc, strict); err == nil {
 			odjsonrt.EndDirectDecodeAt(dec, p, end)
+		} else {
+			err = odjsonrt.FailDirectDecode(dec, data, p, strict, err)
 		}
 	} else {
 		err = v.odjsonParseFrom(dec, sc)
@@ -677,13 +679,15 @@ func (v *Value) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	sc := odjsonrt.GetStringCache()
 	var err error
 	// Under a plain json.Unmarshal the value is parsed straight out of
-	// the decoder's buffer at any depth; see odjsonrt.BeginDirectDecodeAt
-	// for what qualifies. Nobody has validated those bytes, so
-	// odjsonParseV2 rejects what jsontext would have.
-	if data, p, ok := odjsonrt.BeginDirectDecodeAt(dec); ok {
+	// the decoder's buffer at any depth; see odjsonrt.BeginDirectDecodeMode
+	// for what qualifies. Where nobody has validated those bytes yet,
+	// strict has odjsonParseV2 reject what jsontext would have.
+	if data, p, strict, ok := odjsonrt.BeginDirectDecodeMode(dec); ok {
 		var end int
-		if end, err = v.odjsonParseV2(data, p, sc, true); err == nil {
+		if end, err = v.odjsonParseV2(data, p, sc, strict); err == nil {
 			odjsonrt.EndDirectDecodeAt(dec, p, end)
+		} else {
+			err = odjsonrt.FailDirectDecode(dec, data, p, strict, err)
 		}
 	} else {
 		err = v.odjsonParseFrom(dec, sc)
@@ -997,13 +1001,15 @@ func (v *Typed) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	sc := odjsonrt.GetStringCache()
 	var err error
 	// Under a plain json.Unmarshal the value is parsed straight out of
-	// the decoder's buffer at any depth; see odjsonrt.BeginDirectDecodeAt
-	// for what qualifies. Nobody has validated those bytes, so
-	// odjsonParseV2 rejects what jsontext would have.
-	if data, p, ok := odjsonrt.BeginDirectDecodeAt(dec); ok {
+	// the decoder's buffer at any depth; see odjsonrt.BeginDirectDecodeMode
+	// for what qualifies. Where nobody has validated those bytes yet,
+	// strict has odjsonParseV2 reject what jsontext would have.
+	if data, p, strict, ok := odjsonrt.BeginDirectDecodeMode(dec); ok {
 		var end int
-		if end, err = v.odjsonParseV2(data, p, sc, true); err == nil {
+		if end, err = v.odjsonParseV2(data, p, sc, strict); err == nil {
 			odjsonrt.EndDirectDecodeAt(dec, p, end)
+		} else {
+			err = odjsonrt.FailDirectDecode(dec, data, p, strict, err)
 		}
 	} else {
 		err = v.odjsonParseFrom(dec, sc)
@@ -2219,13 +2225,15 @@ func (v *Inner) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	sc := odjsonrt.GetStringCache()
 	var err error
 	// Under a plain json.Unmarshal the value is parsed straight out of
-	// the decoder's buffer at any depth; see odjsonrt.BeginDirectDecodeAt
-	// for what qualifies. Nobody has validated those bytes, so
-	// odjsonParseV2 rejects what jsontext would have.
-	if data, p, ok := odjsonrt.BeginDirectDecodeAt(dec); ok {
+	// the decoder's buffer at any depth; see odjsonrt.BeginDirectDecodeMode
+	// for what qualifies. Where nobody has validated those bytes yet,
+	// strict has odjsonParseV2 reject what jsontext would have.
+	if data, p, strict, ok := odjsonrt.BeginDirectDecodeMode(dec); ok {
 		var end int
-		if end, err = v.odjsonParseV2(data, p, sc, true); err == nil {
+		if end, err = v.odjsonParseV2(data, p, sc, strict); err == nil {
 			odjsonrt.EndDirectDecodeAt(dec, p, end)
+		} else {
+			err = odjsonrt.FailDirectDecode(dec, data, p, strict, err)
 		}
 	} else {
 		err = v.odjsonParseFrom(dec, sc)
