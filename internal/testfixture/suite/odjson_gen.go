@@ -30,15 +30,20 @@ func (v *Raw) odjsonAppend(dst []byte, m odjsonrt.StringMode) ([]byte, error) {
 func (v *Raw) odjsonParse(data []byte, p int, sc *odjsonrt.StringCache) (int, error) {
 	var err error
 	_ = err
-	p = odjsonrt.SkipSpace(data, p)
-	if np, ok := odjsonrt.ParseNull(data, p); ok {
-		return np, nil
+	if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+		p = odjsonrt.SkipSpace(data, p)
+	}
+	if uint(p+4) <= uint(len(data)) && string(data[p:p+4]) == "null" {
+		p += 4
+		return p, nil
 	}
 	if uint(p) >= uint(len(data)) || data[p] != '{' {
 		return p, odjsonrt.ErrType(data, p, "Raw")
 	}
 	p++
-	p = odjsonrt.SkipSpace(data, p)
+	if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+		p = odjsonrt.SkipSpace(data, p)
+	}
 	if uint(p) < uint(len(data)) && data[p] == '}' {
 		return p + 1, nil
 	}
@@ -66,7 +71,9 @@ func (v *Raw) odjsonParse(data []byte, p int, sc *odjsonrt.StringCache) (int, er
 			case "x":
 				goto m1
 			}
-			p = odjsonrt.SkipSpace(data, p)
+			if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+				p = odjsonrt.SkipSpace(data, p)
+			}
 			p, err = odjsonrt.SkipValue(data, p)
 			if err != nil {
 				return p, err
@@ -82,7 +89,9 @@ func (v *Raw) odjsonParse(data []byte, p int, sc *odjsonrt.StringCache) (int, er
 		}
 	next2:
 		{
-			p = odjsonrt.SkipSpace(data, p)
+			if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+				p = odjsonrt.SkipSpace(data, p)
+			}
 			if uint(p) >= uint(len(data)) {
 				return p, odjsonrt.ErrSyntax(data, p, "unexpected end of JSON input")
 			}
@@ -104,16 +113,21 @@ func (v *Raw) odjsonParse(data []byte, p int, sc *odjsonrt.StringCache) (int, er
 func (v *Raw) odjsonParseV2(data []byte, p int, sc *odjsonrt.StringCache, strict bool) (int, error) {
 	var err error
 	_ = err
-	p = odjsonrt.SkipSpace(data, p)
-	if np, ok := odjsonrt.ParseNull(data, p); ok {
+	if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+		p = odjsonrt.SkipSpace(data, p)
+	}
+	if uint(p+4) <= uint(len(data)) && string(data[p:p+4]) == "null" {
+		p += 4
 		*v = Raw{}
-		return np, nil
+		return p, nil
 	}
 	if uint(p) >= uint(len(data)) || data[p] != '{' {
 		return p, odjsonrt.ErrType(data, p, "Raw")
 	}
 	p++
-	p = odjsonrt.SkipSpace(data, p)
+	if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+		p = odjsonrt.SkipSpace(data, p)
+	}
 	if uint(p) < uint(len(data)) && data[p] == '}' {
 		return p + 1, nil
 	}
@@ -153,7 +167,9 @@ func (v *Raw) odjsonParseV2(data []byte, p int, sc *odjsonrt.StringCache, strict
 					return kp, odjsonrt.ErrDuplicateName(data, kp, key)
 				}
 			}
-			p = odjsonrt.SkipSpace(data, p)
+			if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+				p = odjsonrt.SkipSpace(data, p)
+			}
 			p, err = odjsonrt.SkipValueV2(data, p, strict)
 			if err != nil {
 				return p, err
@@ -173,7 +189,9 @@ func (v *Raw) odjsonParseV2(data []byte, p int, sc *odjsonrt.StringCache, strict
 		}
 	next4:
 		{
-			p = odjsonrt.SkipSpace(data, p)
+			if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+				p = odjsonrt.SkipSpace(data, p)
+			}
 			if uint(p) >= uint(len(data)) {
 				return p, odjsonrt.ErrSyntax(data, p, "unexpected end of JSON input")
 			}
@@ -364,15 +382,20 @@ func (v *Value) odjsonAppend(dst []byte, m odjsonrt.StringMode) ([]byte, error) 
 func (v *Value) odjsonParse(data []byte, p int, sc *odjsonrt.StringCache) (int, error) {
 	var err error
 	_ = err
-	p = odjsonrt.SkipSpace(data, p)
-	if np, ok := odjsonrt.ParseNull(data, p); ok {
-		return np, nil
+	if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+		p = odjsonrt.SkipSpace(data, p)
+	}
+	if uint(p+4) <= uint(len(data)) && string(data[p:p+4]) == "null" {
+		p += 4
+		return p, nil
 	}
 	if uint(p) >= uint(len(data)) || data[p] != '{' {
 		return p, odjsonrt.ErrType(data, p, "Value")
 	}
 	p++
-	p = odjsonrt.SkipSpace(data, p)
+	if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+		p = odjsonrt.SkipSpace(data, p)
+	}
 	if uint(p) < uint(len(data)) && data[p] == '}' {
 		return p + 1, nil
 	}
@@ -400,7 +423,9 @@ func (v *Value) odjsonParse(data []byte, p int, sc *odjsonrt.StringCache) (int, 
 			case "x":
 				goto m7
 			}
-			p = odjsonrt.SkipSpace(data, p)
+			if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+				p = odjsonrt.SkipSpace(data, p)
+			}
 			p, err = odjsonrt.SkipValue(data, p)
 			if err != nil {
 				return p, err
@@ -409,21 +434,23 @@ func (v *Value) odjsonParse(data []byte, p int, sc *odjsonrt.StringCache) (int, 
 		}
 	m7:
 		{
-			if np9, ok10 := odjsonrt.ParseNull(data, p); ok10 {
-				p = np9
+			if uint(p+4) <= uint(len(data)) && string(data[p:p+4]) == "null" {
+				p += 4
 				v.X = nil
 			} else {
-				var a11 any
-				a11, p, err = odjsonrt.ParseAnyCached(data, p, sc)
+				var a9 any
+				a9, p, err = odjsonrt.ParseAnyCached(data, p, sc)
 				if err != nil {
 					return p, err
 				}
-				v.X = a11
+				v.X = a9
 			}
 		}
 	next8:
 		{
-			p = odjsonrt.SkipSpace(data, p)
+			if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+				p = odjsonrt.SkipSpace(data, p)
+			}
 			if uint(p) >= uint(len(data)) {
 				return p, odjsonrt.ErrSyntax(data, p, "unexpected end of JSON input")
 			}
@@ -445,16 +472,21 @@ func (v *Value) odjsonParse(data []byte, p int, sc *odjsonrt.StringCache) (int, 
 func (v *Value) odjsonParseV2(data []byte, p int, sc *odjsonrt.StringCache, strict bool) (int, error) {
 	var err error
 	_ = err
-	p = odjsonrt.SkipSpace(data, p)
-	if np, ok := odjsonrt.ParseNull(data, p); ok {
+	if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+		p = odjsonrt.SkipSpace(data, p)
+	}
+	if uint(p+4) <= uint(len(data)) && string(data[p:p+4]) == "null" {
+		p += 4
 		*v = Value{}
-		return np, nil
+		return p, nil
 	}
 	if uint(p) >= uint(len(data)) || data[p] != '{' {
 		return p, odjsonrt.ErrType(data, p, "Value")
 	}
 	p++
-	p = odjsonrt.SkipSpace(data, p)
+	if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+		p = odjsonrt.SkipSpace(data, p)
+	}
 	if uint(p) < uint(len(data)) && data[p] == '}' {
 		return p + 1, nil
 	}
@@ -476,7 +508,7 @@ func (v *Value) odjsonParseV2(data []byte, p int, sc *odjsonrt.StringCache, stri
 			} else if p, err = odjsonrt.AfterKey(data, p); err != nil {
 				return p, err
 			}
-			goto m12
+			goto m10
 		}
 		{
 			var key []byte
@@ -486,7 +518,7 @@ func (v *Value) odjsonParseV2(data []byte, p int, sc *odjsonrt.StringCache, stri
 			}
 			switch string(key) {
 			case "x":
-				goto m12
+				goto m10
 			}
 			if strict {
 				var dup bool
@@ -494,34 +526,38 @@ func (v *Value) odjsonParseV2(data []byte, p int, sc *odjsonrt.StringCache, stri
 					return kp, odjsonrt.ErrDuplicateName(data, kp, key)
 				}
 			}
-			p = odjsonrt.SkipSpace(data, p)
+			if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+				p = odjsonrt.SkipSpace(data, p)
+			}
 			p, err = odjsonrt.SkipValueV2(data, p, strict)
 			if err != nil {
 				return p, err
 			}
-			goto next13
+			goto next11
 		}
-	m12:
+	m10:
 		{
 			if strict && seen[0]&(1<<0) != 0 {
 				return kp, odjsonrt.ErrDuplicateNameAt(data, kp)
 			}
 			seen[0] |= 1 << 0
-			if np14, ok15 := odjsonrt.ParseNull(data, p); ok15 {
-				p = np14
+			if uint(p+4) <= uint(len(data)) && string(data[p:p+4]) == "null" {
+				p += 4
 				v.X = nil
 			} else {
-				var a16 any
-				a16, p, err = odjsonrt.ParseAnyV2(data, p, sc, strict)
+				var a12 any
+				a12, p, err = odjsonrt.ParseAnyV2(data, p, sc, strict)
 				if err != nil {
 					return p, err
 				}
-				v.X = a16
+				v.X = a12
 			}
 		}
-	next13:
+	next11:
 		{
-			p = odjsonrt.SkipSpace(data, p)
+			if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+				p = odjsonrt.SkipSpace(data, p)
+			}
 			if uint(p) >= uint(len(data)) {
 				return p, odjsonrt.ErrSyntax(data, p, "unexpected end of JSON input")
 			}
@@ -587,24 +623,24 @@ func (v *Value) odjsonParseFrom(dec *jsontext.Decoder, sc *odjsonrt.StringCache)
 		}
 		switch idx {
 		case 0:
-			var val17 jsontext.Value
-			val17, err = dec.ReadValue()
+			var val13 jsontext.Value
+			val13, err = dec.ReadValue()
 			if err != nil {
 				return err
 			}
-			vp18 := 0
-			if np19, ok20 := odjsonrt.ParseNull(val17, vp18); ok20 {
-				vp18 = np19
+			vp14 := 0
+			if uint(vp14+4) <= uint(len(val13)) && string(val13[vp14:vp14+4]) == "null" {
+				vp14 += 4
 				v.X = nil
 			} else {
-				var a21 any
-				a21, vp18, err = odjsonrt.ParseAnyWith(val17, vp18, sc)
+				var a15 any
+				a15, vp14, err = odjsonrt.ParseAnyWith(val13, vp14, sc)
 				if err != nil {
 					return err
 				}
-				v.X = a21
+				v.X = a15
 			}
-			_ = vp18
+			_ = vp14
 		default:
 			if _, err = dec.ReadValue(); err != nil {
 				return err
@@ -715,15 +751,20 @@ func (v *Typed) odjsonAppend(dst []byte, m odjsonrt.StringMode) ([]byte, error) 
 func (v *Typed) odjsonParse(data []byte, p int, sc *odjsonrt.StringCache) (int, error) {
 	var err error
 	_ = err
-	p = odjsonrt.SkipSpace(data, p)
-	if np, ok := odjsonrt.ParseNull(data, p); ok {
-		return np, nil
+	if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+		p = odjsonrt.SkipSpace(data, p)
+	}
+	if uint(p+4) <= uint(len(data)) && string(data[p:p+4]) == "null" {
+		p += 4
+		return p, nil
 	}
 	if uint(p) >= uint(len(data)) || data[p] != '{' {
 		return p, odjsonrt.ErrType(data, p, "Typed")
 	}
 	p++
-	p = odjsonrt.SkipSpace(data, p)
+	if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+		p = odjsonrt.SkipSpace(data, p)
+	}
 	if uint(p) < uint(len(data)) && data[p] == '}' {
 		return p + 1, nil
 	}
@@ -739,7 +780,7 @@ func (v *Typed) odjsonParse(data []byte, p int, sc *odjsonrt.StringCache) (int, 
 			} else if p, err = odjsonrt.AfterKey(data, p); err != nil {
 				return p, err
 			}
-			goto m22
+			goto m16
 		}
 		{
 			var key []byte
@@ -749,25 +790,29 @@ func (v *Typed) odjsonParse(data []byte, p int, sc *odjsonrt.StringCache) (int, 
 			}
 			switch string(key) {
 			case "x":
-				goto m22
+				goto m16
 			}
-			p = odjsonrt.SkipSpace(data, p)
+			if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+				p = odjsonrt.SkipSpace(data, p)
+			}
 			p, err = odjsonrt.SkipValue(data, p)
 			if err != nil {
 				return p, err
 			}
-			goto next23
+			goto next17
 		}
-	m22:
+	m16:
 		{
 			p, err = v.X.odjsonParse(data, p, sc)
 			if err != nil {
 				return p, err
 			}
 		}
-	next23:
+	next17:
 		{
-			p = odjsonrt.SkipSpace(data, p)
+			if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+				p = odjsonrt.SkipSpace(data, p)
+			}
 			if uint(p) >= uint(len(data)) {
 				return p, odjsonrt.ErrSyntax(data, p, "unexpected end of JSON input")
 			}
@@ -789,16 +834,21 @@ func (v *Typed) odjsonParse(data []byte, p int, sc *odjsonrt.StringCache) (int, 
 func (v *Typed) odjsonParseV2(data []byte, p int, sc *odjsonrt.StringCache, strict bool) (int, error) {
 	var err error
 	_ = err
-	p = odjsonrt.SkipSpace(data, p)
-	if np, ok := odjsonrt.ParseNull(data, p); ok {
+	if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+		p = odjsonrt.SkipSpace(data, p)
+	}
+	if uint(p+4) <= uint(len(data)) && string(data[p:p+4]) == "null" {
+		p += 4
 		*v = Typed{}
-		return np, nil
+		return p, nil
 	}
 	if uint(p) >= uint(len(data)) || data[p] != '{' {
 		return p, odjsonrt.ErrType(data, p, "Typed")
 	}
 	p++
-	p = odjsonrt.SkipSpace(data, p)
+	if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+		p = odjsonrt.SkipSpace(data, p)
+	}
 	if uint(p) < uint(len(data)) && data[p] == '}' {
 		return p + 1, nil
 	}
@@ -820,7 +870,7 @@ func (v *Typed) odjsonParseV2(data []byte, p int, sc *odjsonrt.StringCache, stri
 			} else if p, err = odjsonrt.AfterKey(data, p); err != nil {
 				return p, err
 			}
-			goto m24
+			goto m18
 		}
 		{
 			var key []byte
@@ -830,7 +880,7 @@ func (v *Typed) odjsonParseV2(data []byte, p int, sc *odjsonrt.StringCache, stri
 			}
 			switch string(key) {
 			case "x":
-				goto m24
+				goto m18
 			}
 			if strict {
 				var dup bool
@@ -838,14 +888,16 @@ func (v *Typed) odjsonParseV2(data []byte, p int, sc *odjsonrt.StringCache, stri
 					return kp, odjsonrt.ErrDuplicateName(data, kp, key)
 				}
 			}
-			p = odjsonrt.SkipSpace(data, p)
+			if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+				p = odjsonrt.SkipSpace(data, p)
+			}
 			p, err = odjsonrt.SkipValueV2(data, p, strict)
 			if err != nil {
 				return p, err
 			}
-			goto next25
+			goto next19
 		}
-	m24:
+	m18:
 		{
 			if strict && seen[0]&(1<<0) != 0 {
 				return kp, odjsonrt.ErrDuplicateNameAt(data, kp)
@@ -856,9 +908,11 @@ func (v *Typed) odjsonParseV2(data []byte, p int, sc *odjsonrt.StringCache, stri
 				return p, err
 			}
 		}
-	next25:
+	next19:
 		{
-			p = odjsonrt.SkipSpace(data, p)
+			if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+				p = odjsonrt.SkipSpace(data, p)
+			}
 			if uint(p) >= uint(len(data)) {
 				return p, odjsonrt.ErrSyntax(data, p, "unexpected end of JSON input")
 			}
@@ -1045,11 +1099,11 @@ func (v *Inner) odjsonAppend(dst []byte, m odjsonrt.StringMode) ([]byte, error) 
 		}
 	} else {
 		dst = append(dst, "["...)
-		for i26 := range v.L {
-			if i26 > 0 {
+		for i20 := range v.L {
+			if i20 > 0 {
 				dst = append(dst, ',')
 			}
-			dst = odjsonrt.AppendInt(dst, int64(v.L[i26]))
+			dst = odjsonrt.AppendInt(dst, int64(v.L[i20]))
 		}
 		dst = append(dst, "],\"m\":"...)
 	}
@@ -1060,26 +1114,26 @@ func (v *Inner) odjsonAppend(dst []byte, m odjsonrt.StringMode) ([]byte, error) 
 			dst = append(dst, "null,\"a\":"...)
 		}
 	} else {
-		keys27 := make([]string, 0, len(v.M))
-		for k28 := range v.M {
-			keys27 = append(keys27, string(k28))
+		keys21 := make([]string, 0, len(v.M))
+		for k22 := range v.M {
+			keys21 = append(keys21, string(k22))
 		}
 		if m != odjsonrt.ModeV2 {
-			slices.Sort(keys27)
+			slices.Sort(keys21)
 		}
 		dst = append(dst, "{"...)
-		for i29, k28 := range keys27 {
-			if i29 > 0 {
+		for i23, k22 := range keys21 {
+			if i23 > 0 {
 				dst = append(dst, ',')
 			}
 			dst = append(dst, '"')
-			dst, err = odjsonrt.AppendStringBodyChecked(dst, k28, m)
+			dst, err = odjsonrt.AppendStringBodyChecked(dst, k22, m)
 			if err != nil {
 				return nil, err
 			}
-			mv30 := v.M[k28]
+			mv24 := v.M[k22]
 			dst = append(dst, "\":\""...)
-			dst, err = odjsonrt.AppendStringBodyChecked(dst, string(mv30), m)
+			dst, err = odjsonrt.AppendStringBodyChecked(dst, string(mv24), m)
 			if err != nil {
 				return nil, err
 			}
@@ -1117,15 +1171,20 @@ var odjsonCapInnerL odjsonrt.CapHint
 func (v *Inner) odjsonParse(data []byte, p int, sc *odjsonrt.StringCache) (int, error) {
 	var err error
 	_ = err
-	p = odjsonrt.SkipSpace(data, p)
-	if np, ok := odjsonrt.ParseNull(data, p); ok {
-		return np, nil
+	if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+		p = odjsonrt.SkipSpace(data, p)
+	}
+	if uint(p+4) <= uint(len(data)) && string(data[p:p+4]) == "null" {
+		p += 4
+		return p, nil
 	}
 	if uint(p) >= uint(len(data)) || data[p] != '{' {
 		return p, odjsonrt.ErrType(data, p, "Inner")
 	}
 	p++
-	p = odjsonrt.SkipSpace(data, p)
+	if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+		p = odjsonrt.SkipSpace(data, p)
+	}
 	if uint(p) < uint(len(data)) && data[p] == '}' {
 		return p + 1, nil
 	}
@@ -1144,7 +1203,7 @@ func (v *Inner) odjsonParse(data []byte, p int, sc *odjsonrt.StringCache) (int, 
 					} else if p, err = odjsonrt.AfterKey(data, p); err != nil {
 						return p, err
 					}
-					goto m31
+					goto m25
 				}
 			case 'n':
 				if len(rest) >= 3 && string(rest[:3]) == "\"n\"" {
@@ -1154,7 +1213,7 @@ func (v *Inner) odjsonParse(data []byte, p int, sc *odjsonrt.StringCache) (int, 
 					} else if p, err = odjsonrt.AfterKey(data, p); err != nil {
 						return p, err
 					}
-					goto m32
+					goto m26
 				}
 			case 'b':
 				if len(rest) >= 3 && string(rest[:3]) == "\"b\"" {
@@ -1164,7 +1223,7 @@ func (v *Inner) odjsonParse(data []byte, p int, sc *odjsonrt.StringCache) (int, 
 					} else if p, err = odjsonrt.AfterKey(data, p); err != nil {
 						return p, err
 					}
-					goto m33
+					goto m27
 				}
 			case 'l':
 				if len(rest) >= 3 && string(rest[:3]) == "\"l\"" {
@@ -1174,7 +1233,7 @@ func (v *Inner) odjsonParse(data []byte, p int, sc *odjsonrt.StringCache) (int, 
 					} else if p, err = odjsonrt.AfterKey(data, p); err != nil {
 						return p, err
 					}
-					goto m34
+					goto m28
 				}
 			case 'm':
 				if len(rest) >= 3 && string(rest[:3]) == "\"m\"" {
@@ -1184,7 +1243,7 @@ func (v *Inner) odjsonParse(data []byte, p int, sc *odjsonrt.StringCache) (int, 
 					} else if p, err = odjsonrt.AfterKey(data, p); err != nil {
 						return p, err
 					}
-					goto m35
+					goto m29
 				}
 			case 'a':
 				if len(rest) >= 3 && string(rest[:3]) == "\"a\"" {
@@ -1194,7 +1253,7 @@ func (v *Inner) odjsonParse(data []byte, p int, sc *odjsonrt.StringCache) (int, 
 					} else if p, err = odjsonrt.AfterKey(data, p); err != nil {
 						return p, err
 					}
-					goto m36
+					goto m30
 				}
 			case 'p':
 				if len(rest) >= 3 && string(rest[:3]) == "\"p\"" {
@@ -1204,7 +1263,7 @@ func (v *Inner) odjsonParse(data []byte, p int, sc *odjsonrt.StringCache) (int, 
 					} else if p, err = odjsonrt.AfterKey(data, p); err != nil {
 						return p, err
 					}
-					goto m37
+					goto m31
 				}
 			}
 		}
@@ -1216,64 +1275,66 @@ func (v *Inner) odjsonParse(data []byte, p int, sc *odjsonrt.StringCache) (int, 
 			}
 			switch string(key) {
 			case "s":
-				goto m31
+				goto m25
 			case "n":
-				goto m32
+				goto m26
 			case "b":
-				goto m33
+				goto m27
 			case "l":
-				goto m34
+				goto m28
 			case "m":
-				goto m35
+				goto m29
 			case "a":
-				goto m36
+				goto m30
 			case "p":
-				goto m37
+				goto m31
 			}
-			p = odjsonrt.SkipSpace(data, p)
+			if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+				p = odjsonrt.SkipSpace(data, p)
+			}
 			p, err = odjsonrt.SkipValue(data, p)
 			if err != nil {
 				return p, err
 			}
-			goto next38
+			goto next32
 		}
-	m31:
+	m25:
 		{
-			if np39, ok40 := odjsonrt.ParseNull(data, p); ok40 {
-				p = np39
+			if uint(p+4) <= uint(len(data)) && string(data[p:p+4]) == "null" {
+				p += 4
 			} else {
-				var x41 string
-				x41, p, err = odjsonrt.ParseStringCached(data, p, sc)
+				var x33 string
+				x33, p, err = odjsonrt.ParseStringCached(data, p, sc)
 				if err != nil {
 					return p, err
 				}
-				v.S = x41
+				v.S = x33
 			}
-			goto next38
+			goto next32
 		}
-	m32:
+	m26:
 		{
-			if np42, ok43 := odjsonrt.ParseNull(data, p); ok43 {
-				p = np42
+			if uint(p+4) <= uint(len(data)) && string(data[p:p+4]) == "null" {
+				p += 4
 			} else {
-				if x44, np45, ok46 := odjsonrt.ParseSimpleFloat(data, p, 64); ok46 {
-					v.N = float64(x44)
-					p = np45
+				if x34, np35, ok36 := odjsonrt.ParseSimpleFloat(data, p, 64); ok36 {
+					v.N = float64(x34)
+					p = np35
 				} else {
-					var x47 float64
-					x47, p, err = odjsonrt.ParseFloat(data, p, 64)
+					var x37 float64
+					x37, p, err = odjsonrt.ParseFloat(data, p, 64)
 					if err != nil {
 						return p, err
 					}
-					v.N = x47
+					v.N = x37
 				}
 			}
-			goto next38
+			goto next32
 		}
-	m33:
+	m27:
 		{
-			if np48, ok49 := odjsonrt.ParseNull(data, p); ok49 {
-				p = np48
+			if uint(p+4) <= uint(len(data)) && string(data[p:p+4]) == "null" {
+				p += 4
 			} else {
 				if uint(p+4) <= uint(len(data)) && string(data[p:p+4]) == "true" {
 					v.B = true
@@ -1282,56 +1343,60 @@ func (v *Inner) odjsonParse(data []byte, p int, sc *odjsonrt.StringCache) (int, 
 					v.B = false
 					p += 5
 				} else {
-					var x50 bool
-					x50, p, err = odjsonrt.ParseBool(data, p)
+					var x38 bool
+					x38, p, err = odjsonrt.ParseBool(data, p)
 					if err != nil {
 						return p, err
 					}
-					v.B = x50
+					v.B = x38
 				}
 			}
-			goto next38
+			goto next32
 		}
-	m34:
+	m28:
 		{
-			if np51, ok52 := odjsonrt.ParseNull(data, p); ok52 {
-				p = np51
+			if uint(p+4) <= uint(len(data)) && string(data[p:p+4]) == "null" {
+				p += 4
 				v.L = nil
 			} else {
 				if uint(p) >= uint(len(data)) || data[p] != '[' {
 					return p, odjsonrt.ErrType(data, p, "[]int")
 				}
 				p++
-				s53 := v.L[:0]
-				p = odjsonrt.SkipSpace(data, p)
+				s39 := v.L[:0]
+				if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+					p = odjsonrt.SkipSpace(data, p)
+				}
 				if uint(p) < uint(len(data)) && data[p] == ']' {
 					p++
 				} else {
-					if cap(s53) == 0 {
-						s53 = odjsonrt.CarveSlice[int](sc, odjsonrt.CarveCap[int](&odjsonCapInnerL))
+					if cap(s39) == 0 {
+						s39 = odjsonrt.CarveSlice[int](sc, odjsonrt.CarveCap[int](&odjsonCapInnerL))
 					}
 					for {
-						var e54 int
+						var e40 int
 						if uint(p) >= uint(len(data)) || data[p] <= ' ' {
 							p = odjsonrt.SkipSpace(data, odjsonrt.SkipIndent(data, p))
 						}
-						if np56, ok57 := odjsonrt.ParseNull(data, p); ok57 {
-							p = np56
+						if uint(p+4) <= uint(len(data)) && string(data[p:p+4]) == "null" {
+							p += 4
 						} else {
-							if x58, np59, ok60 := odjsonrt.ParseDecimal(data, p); ok60 {
-								e54 = int(x58)
-								p = np59
+							if x42, np43, ok44 := odjsonrt.ParseDecimal(data, p); ok44 {
+								e40 = int(x42)
+								p = np43
 							} else {
-								var x61 int64
-								x61, p, err = odjsonrt.ParseInt(data, p, 64)
+								var x45 int64
+								x45, p, err = odjsonrt.ParseInt(data, p, 64)
 								if err != nil {
 									return p, err
 								}
-								e54 = int(x61)
+								e40 = int(x45)
 							}
 						}
-						s53 = append(s53, e54)
-						p = odjsonrt.SkipSpace(data, p)
+						s39 = append(s39, e40)
+						if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+							p = odjsonrt.SkipSpace(data, p)
+						}
 						if uint(p) >= uint(len(data)) {
 							return p, odjsonrt.ErrSyntax(data, p, "unexpected end of JSON input")
 						}
@@ -1345,54 +1410,62 @@ func (v *Inner) odjsonParse(data []byte, p int, sc *odjsonrt.StringCache) (int, 
 						}
 						return p, odjsonrt.ErrSyntax(data, p, "after array element")
 					}
-					odjsonCapInnerL.Record(len(s53))
+					odjsonCapInnerL.Record(len(s39))
 				}
-				if s53 == nil {
-					s53 = []int{}
+				if s39 == nil {
+					s39 = []int{}
 				}
-				v.L = s53
+				v.L = s39
 			}
-			goto next38
+			goto next32
 		}
-	m35:
+	m29:
 		{
-			if np62, ok63 := odjsonrt.ParseNull(data, p); ok63 {
-				p = np62
+			if uint(p+4) <= uint(len(data)) && string(data[p:p+4]) == "null" {
+				p += 4
 				v.M = nil
 			} else {
 				if uint(p) >= uint(len(data)) || data[p] != '{' {
 					return p, odjsonrt.ErrType(data, p, "map[string]string")
 				}
 				p++
-				m64 := v.M
-				if m64 == nil {
-					m64 = make(map[string]string)
+				m46 := v.M
+				if m46 == nil {
+					m46 = make(map[string]string)
 				}
-				p = odjsonrt.SkipSpace(data, p)
+				if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+					p = odjsonrt.SkipSpace(data, p)
+				}
 				if uint(p) < uint(len(data)) && data[p] == '}' {
 					p++
 				} else {
 					for {
-						var k65 []byte
-						p = odjsonrt.SkipSpace(data, p)
-						k65, _, p, err = odjsonrt.ParseKey(data, p)
+						var k47 []byte
+						if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+							p = odjsonrt.SkipSpace(data, p)
+						}
+						k47, _, p, err = odjsonrt.ParseKey(data, p)
 						if err != nil {
 							return p, err
 						}
-						var mv66 string
-						p = odjsonrt.SkipSpace(data, p)
-						if np68, ok69 := odjsonrt.ParseNull(data, p); ok69 {
-							p = np68
+						var mv48 string
+						if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+							p = odjsonrt.SkipSpace(data, p)
+						}
+						if uint(p+4) <= uint(len(data)) && string(data[p:p+4]) == "null" {
+							p += 4
 						} else {
-							var x70 string
-							x70, p, err = odjsonrt.ParseStringCached(data, p, sc)
+							var x50 string
+							x50, p, err = odjsonrt.ParseStringCached(data, p, sc)
 							if err != nil {
 								return p, err
 							}
-							mv66 = x70
+							mv48 = x50
 						}
-						m64[sc.Make(k65)] = mv66
-						p = odjsonrt.SkipSpace(data, p)
+						m46[sc.Make(k47)] = mv48
+						if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+							p = odjsonrt.SkipSpace(data, p)
+						}
 						if uint(p) >= uint(len(data)) {
 							return p, odjsonrt.ErrSyntax(data, p, "unexpected end of JSON input")
 						}
@@ -1407,30 +1480,30 @@ func (v *Inner) odjsonParse(data []byte, p int, sc *odjsonrt.StringCache) (int, 
 						return p, odjsonrt.ErrSyntax(data, p, "after object key:value pair")
 					}
 				}
-				v.M = m64
+				v.M = m46
 			}
-			goto next38
+			goto next32
 		}
-	m36:
+	m30:
 		{
-			if np71, ok72 := odjsonrt.ParseNull(data, p); ok72 {
-				p = np71
+			if uint(p+4) <= uint(len(data)) && string(data[p:p+4]) == "null" {
+				p += 4
 				v.A = nil
 			} else {
-				var a73 any
-				a73, p, err = odjsonrt.ParseAnyCached(data, p, sc)
+				var a51 any
+				a51, p, err = odjsonrt.ParseAnyCached(data, p, sc)
 				if err != nil {
 					return p, err
 				}
-				v.A = a73
+				v.A = a51
 			}
-			goto next38
+			goto next32
 		}
-	m37:
+	m31:
 		{
-			if np74, ok75 := odjsonrt.ParseNull(data, p); ok75 {
+			if uint(p+4) <= uint(len(data)) && string(data[p:p+4]) == "null" {
+				p += 4
 				v.P = nil
-				p = np74
 			} else {
 				if v.P == nil {
 					v.P = new(Inner)
@@ -1441,9 +1514,11 @@ func (v *Inner) odjsonParse(data []byte, p int, sc *odjsonrt.StringCache) (int, 
 				}
 			}
 		}
-	next38:
+	next32:
 		{
-			p = odjsonrt.SkipSpace(data, p)
+			if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+				p = odjsonrt.SkipSpace(data, p)
+			}
 			if uint(p) >= uint(len(data)) {
 				return p, odjsonrt.ErrSyntax(data, p, "unexpected end of JSON input")
 			}
@@ -1465,16 +1540,21 @@ func (v *Inner) odjsonParse(data []byte, p int, sc *odjsonrt.StringCache) (int, 
 func (v *Inner) odjsonParseV2(data []byte, p int, sc *odjsonrt.StringCache, strict bool) (int, error) {
 	var err error
 	_ = err
-	p = odjsonrt.SkipSpace(data, p)
-	if np, ok := odjsonrt.ParseNull(data, p); ok {
+	if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+		p = odjsonrt.SkipSpace(data, p)
+	}
+	if uint(p+4) <= uint(len(data)) && string(data[p:p+4]) == "null" {
+		p += 4
 		*v = Inner{}
-		return np, nil
+		return p, nil
 	}
 	if uint(p) >= uint(len(data)) || data[p] != '{' {
 		return p, odjsonrt.ErrType(data, p, "Inner")
 	}
 	p++
-	p = odjsonrt.SkipSpace(data, p)
+	if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+		p = odjsonrt.SkipSpace(data, p)
+	}
 	if uint(p) < uint(len(data)) && data[p] == '}' {
 		return p + 1, nil
 	}
@@ -1499,7 +1579,7 @@ func (v *Inner) odjsonParseV2(data []byte, p int, sc *odjsonrt.StringCache, stri
 					} else if p, err = odjsonrt.AfterKey(data, p); err != nil {
 						return p, err
 					}
-					goto m76
+					goto m52
 				}
 			case 'n':
 				if len(rest) >= 3 && string(rest[:3]) == "\"n\"" {
@@ -1509,7 +1589,7 @@ func (v *Inner) odjsonParseV2(data []byte, p int, sc *odjsonrt.StringCache, stri
 					} else if p, err = odjsonrt.AfterKey(data, p); err != nil {
 						return p, err
 					}
-					goto m77
+					goto m53
 				}
 			case 'b':
 				if len(rest) >= 3 && string(rest[:3]) == "\"b\"" {
@@ -1519,7 +1599,7 @@ func (v *Inner) odjsonParseV2(data []byte, p int, sc *odjsonrt.StringCache, stri
 					} else if p, err = odjsonrt.AfterKey(data, p); err != nil {
 						return p, err
 					}
-					goto m78
+					goto m54
 				}
 			case 'l':
 				if len(rest) >= 3 && string(rest[:3]) == "\"l\"" {
@@ -1529,7 +1609,7 @@ func (v *Inner) odjsonParseV2(data []byte, p int, sc *odjsonrt.StringCache, stri
 					} else if p, err = odjsonrt.AfterKey(data, p); err != nil {
 						return p, err
 					}
-					goto m79
+					goto m55
 				}
 			case 'm':
 				if len(rest) >= 3 && string(rest[:3]) == "\"m\"" {
@@ -1539,7 +1619,7 @@ func (v *Inner) odjsonParseV2(data []byte, p int, sc *odjsonrt.StringCache, stri
 					} else if p, err = odjsonrt.AfterKey(data, p); err != nil {
 						return p, err
 					}
-					goto m80
+					goto m56
 				}
 			case 'a':
 				if len(rest) >= 3 && string(rest[:3]) == "\"a\"" {
@@ -1549,7 +1629,7 @@ func (v *Inner) odjsonParseV2(data []byte, p int, sc *odjsonrt.StringCache, stri
 					} else if p, err = odjsonrt.AfterKey(data, p); err != nil {
 						return p, err
 					}
-					goto m81
+					goto m57
 				}
 			case 'p':
 				if len(rest) >= 3 && string(rest[:3]) == "\"p\"" {
@@ -1559,7 +1639,7 @@ func (v *Inner) odjsonParseV2(data []byte, p int, sc *odjsonrt.StringCache, stri
 					} else if p, err = odjsonrt.AfterKey(data, p); err != nil {
 						return p, err
 					}
-					goto m82
+					goto m58
 				}
 			}
 		}
@@ -1571,19 +1651,19 @@ func (v *Inner) odjsonParseV2(data []byte, p int, sc *odjsonrt.StringCache, stri
 			}
 			switch string(key) {
 			case "s":
-				goto m76
+				goto m52
 			case "n":
-				goto m77
+				goto m53
 			case "b":
-				goto m78
+				goto m54
 			case "l":
-				goto m79
+				goto m55
 			case "m":
-				goto m80
+				goto m56
 			case "a":
-				goto m81
+				goto m57
 			case "p":
-				goto m82
+				goto m58
 			}
 			if strict {
 				var dup bool
@@ -1591,64 +1671,66 @@ func (v *Inner) odjsonParseV2(data []byte, p int, sc *odjsonrt.StringCache, stri
 					return kp, odjsonrt.ErrDuplicateName(data, kp, key)
 				}
 			}
-			p = odjsonrt.SkipSpace(data, p)
+			if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+				p = odjsonrt.SkipSpace(data, p)
+			}
 			p, err = odjsonrt.SkipValueV2(data, p, strict)
 			if err != nil {
 				return p, err
 			}
-			goto next83
+			goto next59
 		}
-	m76:
+	m52:
 		{
 			if strict && seen[0]&(1<<0) != 0 {
 				return kp, odjsonrt.ErrDuplicateNameAt(data, kp)
 			}
 			seen[0] |= 1 << 0
-			if np84, ok85 := odjsonrt.ParseNull(data, p); ok85 {
-				p = np84
+			if uint(p+4) <= uint(len(data)) && string(data[p:p+4]) == "null" {
+				p += 4
 				v.S = ""
 			} else {
-				var x86 string
-				x86, p, err = odjsonrt.ParseStringV2(data, p, sc, strict)
+				var x60 string
+				x60, p, err = odjsonrt.ParseStringV2(data, p, sc, strict)
 				if err != nil {
 					return p, err
 				}
-				v.S = x86
+				v.S = x60
 			}
-			goto next83
+			goto next59
 		}
-	m77:
+	m53:
 		{
 			if strict && seen[0]&(1<<1) != 0 {
 				return kp, odjsonrt.ErrDuplicateNameAt(data, kp)
 			}
 			seen[0] |= 1 << 1
-			if np87, ok88 := odjsonrt.ParseNull(data, p); ok88 {
-				p = np87
+			if uint(p+4) <= uint(len(data)) && string(data[p:p+4]) == "null" {
+				p += 4
 				v.N = 0
 			} else {
-				if x89, np90, ok91 := odjsonrt.ParseSimpleFloat(data, p, 64); ok91 {
-					v.N = float64(x89)
-					p = np90
+				if x61, np62, ok63 := odjsonrt.ParseSimpleFloat(data, p, 64); ok63 {
+					v.N = float64(x61)
+					p = np62
 				} else {
-					var x92 float64
-					x92, p, err = odjsonrt.ParseFloat(data, p, 64)
+					var x64 float64
+					x64, p, err = odjsonrt.ParseFloat(data, p, 64)
 					if err != nil {
 						return p, err
 					}
-					v.N = x92
+					v.N = x64
 				}
 			}
-			goto next83
+			goto next59
 		}
-	m78:
+	m54:
 		{
 			if strict && seen[0]&(1<<2) != 0 {
 				return kp, odjsonrt.ErrDuplicateNameAt(data, kp)
 			}
 			seen[0] |= 1 << 2
-			if np93, ok94 := odjsonrt.ParseNull(data, p); ok94 {
-				p = np93
+			if uint(p+4) <= uint(len(data)) && string(data[p:p+4]) == "null" {
+				p += 4
 				v.B = false
 			} else {
 				if uint(p+4) <= uint(len(data)) && string(data[p:p+4]) == "true" {
@@ -1658,61 +1740,65 @@ func (v *Inner) odjsonParseV2(data []byte, p int, sc *odjsonrt.StringCache, stri
 					v.B = false
 					p += 5
 				} else {
-					var x95 bool
-					x95, p, err = odjsonrt.ParseBool(data, p)
+					var x65 bool
+					x65, p, err = odjsonrt.ParseBool(data, p)
 					if err != nil {
 						return p, err
 					}
-					v.B = x95
+					v.B = x65
 				}
 			}
-			goto next83
+			goto next59
 		}
-	m79:
+	m55:
 		{
 			if strict && seen[0]&(1<<3) != 0 {
 				return kp, odjsonrt.ErrDuplicateNameAt(data, kp)
 			}
 			seen[0] |= 1 << 3
-			if np96, ok97 := odjsonrt.ParseNull(data, p); ok97 {
-				p = np96
+			if uint(p+4) <= uint(len(data)) && string(data[p:p+4]) == "null" {
+				p += 4
 				v.L = nil
 			} else {
 				if uint(p) >= uint(len(data)) || data[p] != '[' {
 					return p, odjsonrt.ErrType(data, p, "[]int")
 				}
 				p++
-				s98 := v.L[:0]
-				p = odjsonrt.SkipSpace(data, p)
+				s66 := v.L[:0]
+				if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+					p = odjsonrt.SkipSpace(data, p)
+				}
 				if uint(p) < uint(len(data)) && data[p] == ']' {
 					p++
 				} else {
-					if cap(s98) == 0 {
-						s98 = odjsonrt.CarveSlice[int](sc, odjsonrt.CarveCap[int](&odjsonCapInnerL))
+					if cap(s66) == 0 {
+						s66 = odjsonrt.CarveSlice[int](sc, odjsonrt.CarveCap[int](&odjsonCapInnerL))
 					}
 					for {
-						var e99 int
+						var e67 int
 						if uint(p) >= uint(len(data)) || data[p] <= ' ' {
 							p = odjsonrt.SkipSpace(data, odjsonrt.SkipIndent(data, p))
 						}
-						if np101, ok102 := odjsonrt.ParseNull(data, p); ok102 {
-							p = np101
-							e99 = 0
+						if uint(p+4) <= uint(len(data)) && string(data[p:p+4]) == "null" {
+							p += 4
+							e67 = 0
 						} else {
-							if x103, np104, ok105 := odjsonrt.ParseDecimal(data, p); ok105 {
-								e99 = int(x103)
-								p = np104
+							if x69, np70, ok71 := odjsonrt.ParseDecimal(data, p); ok71 {
+								e67 = int(x69)
+								p = np70
 							} else {
-								var x106 int64
-								x106, p, err = odjsonrt.ParseInt(data, p, 64)
+								var x72 int64
+								x72, p, err = odjsonrt.ParseInt(data, p, 64)
 								if err != nil {
 									return p, err
 								}
-								e99 = int(x106)
+								e67 = int(x72)
 							}
 						}
-						s98 = append(s98, e99)
-						p = odjsonrt.SkipSpace(data, p)
+						s66 = append(s66, e67)
+						if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+							p = odjsonrt.SkipSpace(data, p)
+						}
 						if uint(p) >= uint(len(data)) {
 							return p, odjsonrt.ErrSyntax(data, p, "unexpected end of JSON input")
 						}
@@ -1726,74 +1812,82 @@ func (v *Inner) odjsonParseV2(data []byte, p int, sc *odjsonrt.StringCache, stri
 						}
 						return p, odjsonrt.ErrSyntax(data, p, "after array element")
 					}
-					odjsonCapInnerL.Record(len(s98))
+					odjsonCapInnerL.Record(len(s66))
 				}
-				if s98 == nil {
-					s98 = []int{}
+				if s66 == nil {
+					s66 = []int{}
 				}
-				v.L = s98
+				v.L = s66
 			}
-			goto next83
+			goto next59
 		}
-	m80:
+	m56:
 		{
 			if strict && seen[0]&(1<<4) != 0 {
 				return kp, odjsonrt.ErrDuplicateNameAt(data, kp)
 			}
 			seen[0] |= 1 << 4
-			if np107, ok108 := odjsonrt.ParseNull(data, p); ok108 {
-				p = np107
+			if uint(p+4) <= uint(len(data)) && string(data[p:p+4]) == "null" {
+				p += 4
 				v.M = nil
 			} else {
 				if uint(p) >= uint(len(data)) || data[p] != '{' {
 					return p, odjsonrt.ErrType(data, p, "map[string]string")
 				}
 				p++
-				m109 := v.M
-				if m109 == nil {
-					m109 = make(map[string]string)
+				m73 := v.M
+				if m73 == nil {
+					m73 = make(map[string]string)
 				}
-				var seen112 map[string]struct{}
-				if strict && len(m109) > 0 {
-					seen112 = make(map[string]struct{})
+				var seen76 map[string]struct{}
+				if strict && len(m73) > 0 {
+					seen76 = make(map[string]struct{})
 				}
-				p = odjsonrt.SkipSpace(data, p)
+				if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+					p = odjsonrt.SkipSpace(data, p)
+				}
 				if uint(p) < uint(len(data)) && data[p] == '}' {
 					p++
 				} else {
 					for {
-						var k110 []byte
-						p = odjsonrt.SkipSpace(data, p)
-						kp113 := p
-						k110, p, err = odjsonrt.ParseKeyV2(data, p, strict)
+						var k74 []byte
+						if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+							p = odjsonrt.SkipSpace(data, p)
+						}
+						kp77 := p
+						k74, p, err = odjsonrt.ParseKeyV2(data, p, strict)
 						if err != nil {
 							return p, err
 						}
-						if strict && seen112 != nil {
-							if _, dup := seen112[string(k110)]; dup {
-								return p, odjsonrt.ErrDuplicateName(data, kp113, k110)
+						if strict && seen76 != nil {
+							if _, dup := seen76[string(k74)]; dup {
+								return p, odjsonrt.ErrDuplicateName(data, kp77, k74)
 							}
-							seen112[string(k110)] = struct{}{}
+							seen76[string(k74)] = struct{}{}
 						}
-						var mv111 string
-						p = odjsonrt.SkipSpace(data, p)
-						if np114, ok115 := odjsonrt.ParseNull(data, p); ok115 {
-							p = np114
-							mv111 = ""
+						var mv75 string
+						if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+							p = odjsonrt.SkipSpace(data, p)
+						}
+						if uint(p+4) <= uint(len(data)) && string(data[p:p+4]) == "null" {
+							p += 4
+							mv75 = ""
 						} else {
-							var x116 string
-							x116, p, err = odjsonrt.ParseStringV2(data, p, sc, strict)
+							var x78 string
+							x78, p, err = odjsonrt.ParseStringV2(data, p, sc, strict)
 							if err != nil {
 								return p, err
 							}
-							mv111 = x116
+							mv75 = x78
 						}
-						n117 := len(m109)
-						m109[sc.Make(k110)] = mv111
-						if strict && seen112 == nil && len(m109) == n117 {
-							return p, odjsonrt.ErrDuplicateName(data, kp113, k110)
+						n79 := len(m73)
+						m73[sc.Make(k74)] = mv75
+						if strict && seen76 == nil && len(m73) == n79 {
+							return p, odjsonrt.ErrDuplicateName(data, kp77, k74)
 						}
-						p = odjsonrt.SkipSpace(data, p)
+						if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+							p = odjsonrt.SkipSpace(data, p)
+						}
 						if uint(p) >= uint(len(data)) {
 							return p, odjsonrt.ErrSyntax(data, p, "unexpected end of JSON input")
 						}
@@ -1808,38 +1902,38 @@ func (v *Inner) odjsonParseV2(data []byte, p int, sc *odjsonrt.StringCache, stri
 						return p, odjsonrt.ErrSyntax(data, p, "after object key:value pair")
 					}
 				}
-				v.M = m109
+				v.M = m73
 			}
-			goto next83
+			goto next59
 		}
-	m81:
+	m57:
 		{
 			if strict && seen[0]&(1<<5) != 0 {
 				return kp, odjsonrt.ErrDuplicateNameAt(data, kp)
 			}
 			seen[0] |= 1 << 5
-			if np118, ok119 := odjsonrt.ParseNull(data, p); ok119 {
-				p = np118
+			if uint(p+4) <= uint(len(data)) && string(data[p:p+4]) == "null" {
+				p += 4
 				v.A = nil
 			} else {
-				var a120 any
-				a120, p, err = odjsonrt.ParseAnyV2(data, p, sc, strict)
+				var a80 any
+				a80, p, err = odjsonrt.ParseAnyV2(data, p, sc, strict)
 				if err != nil {
 					return p, err
 				}
-				v.A = a120
+				v.A = a80
 			}
-			goto next83
+			goto next59
 		}
-	m82:
+	m58:
 		{
 			if strict && seen[0]&(1<<6) != 0 {
 				return kp, odjsonrt.ErrDuplicateNameAt(data, kp)
 			}
 			seen[0] |= 1 << 6
-			if np121, ok122 := odjsonrt.ParseNull(data, p); ok122 {
+			if uint(p+4) <= uint(len(data)) && string(data[p:p+4]) == "null" {
+				p += 4
 				v.P = nil
-				p = np121
 			} else {
 				if v.P == nil {
 					v.P = new(Inner)
@@ -1850,9 +1944,11 @@ func (v *Inner) odjsonParseV2(data []byte, p int, sc *odjsonrt.StringCache, stri
 				}
 			}
 		}
-	next83:
+	next59:
 		{
-			p = odjsonrt.SkipSpace(data, p)
+			if uint(p) >= uint(len(data)) || data[p] <= ' ' {
+				p = odjsonrt.SkipSpace(data, p)
+			}
 			if uint(p) >= uint(len(data)) {
 				return p, odjsonrt.ErrSyntax(data, p, "unexpected end of JSON input")
 			}
@@ -1942,201 +2038,213 @@ func (v *Inner) odjsonParseFrom(dec *jsontext.Decoder, sc *odjsonrt.StringCache)
 		}
 		switch idx {
 		case 0:
-			var val123 jsontext.Value
-			val123, err = dec.ReadValue()
+			var val81 jsontext.Value
+			val81, err = dec.ReadValue()
 			if err != nil {
 				return err
 			}
-			if val123[0] == 'n' {
+			if val81[0] == 'n' {
 				v.S = ""
 			} else {
-				var x124 string
-				x124, err = odjsonrt.ParseStringValue(val123, sc)
+				var x82 string
+				x82, err = odjsonrt.ParseStringValue(val81, sc)
 				if err != nil {
 					return err
 				}
-				v.S = x124
+				v.S = x82
 			}
 		case 1:
-			var val125 jsontext.Value
-			val125, err = dec.ReadValue()
+			var val83 jsontext.Value
+			val83, err = dec.ReadValue()
 			if err != nil {
 				return err
 			}
-			if val125[0] == 'n' {
+			if val83[0] == 'n' {
 				v.N = 0
 			} else {
-				var x126 float64
-				x126, err = odjsonrt.ParseFloatValue(val125, 64)
+				var x84 float64
+				x84, err = odjsonrt.ParseFloatValue(val83, 64)
 				if err != nil {
 					return err
 				}
-				v.N = x126
+				v.N = x84
 			}
 		case 2:
-			var val127 jsontext.Value
-			val127, err = dec.ReadValue()
+			var val85 jsontext.Value
+			val85, err = dec.ReadValue()
 			if err != nil {
 				return err
 			}
-			if val127[0] == 'n' {
+			if val85[0] == 'n' {
 				v.B = false
 			} else {
-				var x128 bool
-				x128, _, err = odjsonrt.ParseBool(val127, 0)
+				var x86 bool
+				x86, _, err = odjsonrt.ParseBool(val85, 0)
 				if err != nil {
 					return err
 				}
-				v.B = x128
+				v.B = x86
 			}
 		case 3:
-			var val129 jsontext.Value
-			val129, err = dec.ReadValue()
+			var val87 jsontext.Value
+			val87, err = dec.ReadValue()
 			if err != nil {
 				return err
 			}
-			vp130 := 0
-			if np131, ok132 := odjsonrt.ParseNull(val129, vp130); ok132 {
-				vp130 = np131
+			vp88 := 0
+			if uint(vp88+4) <= uint(len(val87)) && string(val87[vp88:vp88+4]) == "null" {
+				vp88 += 4
 				v.L = nil
 			} else {
-				if uint(vp130) >= uint(len(val129)) || val129[vp130] != '[' {
-					return odjsonrt.ErrType(val129, vp130, "[]int")
+				if uint(vp88) >= uint(len(val87)) || val87[vp88] != '[' {
+					return odjsonrt.ErrType(val87, vp88, "[]int")
 				}
-				vp130++
-				s133 := v.L[:0]
-				vp130 = odjsonrt.SkipSpace(val129, vp130)
-				if uint(vp130) < uint(len(val129)) && val129[vp130] == ']' {
-					vp130++
+				vp88++
+				s89 := v.L[:0]
+				if uint(vp88) >= uint(len(val87)) || val87[vp88] <= ' ' {
+					vp88 = odjsonrt.SkipSpace(val87, vp88)
+				}
+				if uint(vp88) < uint(len(val87)) && val87[vp88] == ']' {
+					vp88++
 				} else {
-					if cap(s133) == 0 {
-						s133 = odjsonrt.CarveSlice[int](sc, odjsonrt.CarveCap[int](&odjsonCapInnerL))
+					if cap(s89) == 0 {
+						s89 = odjsonrt.CarveSlice[int](sc, odjsonrt.CarveCap[int](&odjsonCapInnerL))
 					}
 					for {
-						var e134 int
-						if uint(vp130) >= uint(len(val129)) || val129[vp130] <= ' ' {
-							vp130 = odjsonrt.SkipSpace(val129, odjsonrt.SkipIndent(val129, vp130))
+						var e90 int
+						if uint(vp88) >= uint(len(val87)) || val87[vp88] <= ' ' {
+							vp88 = odjsonrt.SkipSpace(val87, odjsonrt.SkipIndent(val87, vp88))
 						}
-						if np136, ok137 := odjsonrt.ParseNull(val129, vp130); ok137 {
-							vp130 = np136
-							e134 = 0
+						if uint(vp88+4) <= uint(len(val87)) && string(val87[vp88:vp88+4]) == "null" {
+							vp88 += 4
+							e90 = 0
 						} else {
-							if x138, np139, ok140 := odjsonrt.ParseDecimal(val129, vp130); ok140 {
-								e134 = int(x138)
-								vp130 = np139
+							if x92, np93, ok94 := odjsonrt.ParseDecimal(val87, vp88); ok94 {
+								e90 = int(x92)
+								vp88 = np93
 							} else {
-								var x141 int64
-								x141, vp130, err = odjsonrt.ParseInt(val129, vp130, 64)
+								var x95 int64
+								x95, vp88, err = odjsonrt.ParseInt(val87, vp88, 64)
 								if err != nil {
 									return err
 								}
-								e134 = int(x141)
+								e90 = int(x95)
 							}
 						}
-						s133 = append(s133, e134)
-						vp130 = odjsonrt.SkipSpace(val129, vp130)
-						if uint(vp130) >= uint(len(val129)) {
-							return odjsonrt.ErrSyntax(val129, vp130, "unexpected end of JSON input")
+						s89 = append(s89, e90)
+						if uint(vp88) >= uint(len(val87)) || val87[vp88] <= ' ' {
+							vp88 = odjsonrt.SkipSpace(val87, vp88)
 						}
-						if val129[vp130] == ',' {
-							vp130++
+						if uint(vp88) >= uint(len(val87)) {
+							return odjsonrt.ErrSyntax(val87, vp88, "unexpected end of JSON input")
+						}
+						if val87[vp88] == ',' {
+							vp88++
 							continue
 						}
-						if val129[vp130] == ']' {
-							vp130++
+						if val87[vp88] == ']' {
+							vp88++
 							break
 						}
-						return odjsonrt.ErrSyntax(val129, vp130, "after array element")
+						return odjsonrt.ErrSyntax(val87, vp88, "after array element")
 					}
-					odjsonCapInnerL.Record(len(s133))
+					odjsonCapInnerL.Record(len(s89))
 				}
-				if s133 == nil {
-					s133 = []int{}
+				if s89 == nil {
+					s89 = []int{}
 				}
-				v.L = s133
+				v.L = s89
 			}
-			_ = vp130
+			_ = vp88
 		case 4:
-			var val142 jsontext.Value
-			val142, err = dec.ReadValue()
+			var val96 jsontext.Value
+			val96, err = dec.ReadValue()
 			if err != nil {
 				return err
 			}
-			vp143 := 0
-			if np144, ok145 := odjsonrt.ParseNull(val142, vp143); ok145 {
-				vp143 = np144
+			vp97 := 0
+			if uint(vp97+4) <= uint(len(val96)) && string(val96[vp97:vp97+4]) == "null" {
+				vp97 += 4
 				v.M = nil
 			} else {
-				if uint(vp143) >= uint(len(val142)) || val142[vp143] != '{' {
-					return odjsonrt.ErrType(val142, vp143, "map[string]string")
+				if uint(vp97) >= uint(len(val96)) || val96[vp97] != '{' {
+					return odjsonrt.ErrType(val96, vp97, "map[string]string")
 				}
-				vp143++
-				m146 := v.M
-				if m146 == nil {
-					m146 = make(map[string]string)
+				vp97++
+				m98 := v.M
+				if m98 == nil {
+					m98 = make(map[string]string)
 				}
-				vp143 = odjsonrt.SkipSpace(val142, vp143)
-				if uint(vp143) < uint(len(val142)) && val142[vp143] == '}' {
-					vp143++
+				if uint(vp97) >= uint(len(val96)) || val96[vp97] <= ' ' {
+					vp97 = odjsonrt.SkipSpace(val96, vp97)
+				}
+				if uint(vp97) < uint(len(val96)) && val96[vp97] == '}' {
+					vp97++
 				} else {
 					for {
-						var k147 []byte
-						vp143 = odjsonrt.SkipSpace(val142, vp143)
-						k147, _, vp143, err = odjsonrt.ParseKey(val142, vp143)
+						var k99 []byte
+						if uint(vp97) >= uint(len(val96)) || val96[vp97] <= ' ' {
+							vp97 = odjsonrt.SkipSpace(val96, vp97)
+						}
+						k99, _, vp97, err = odjsonrt.ParseKey(val96, vp97)
 						if err != nil {
 							return err
 						}
-						var mv148 string
-						vp143 = odjsonrt.SkipSpace(val142, vp143)
-						if np150, ok151 := odjsonrt.ParseNull(val142, vp143); ok151 {
-							vp143 = np150
-							mv148 = ""
+						var mv100 string
+						if uint(vp97) >= uint(len(val96)) || val96[vp97] <= ' ' {
+							vp97 = odjsonrt.SkipSpace(val96, vp97)
+						}
+						if uint(vp97+4) <= uint(len(val96)) && string(val96[vp97:vp97+4]) == "null" {
+							vp97 += 4
+							mv100 = ""
 						} else {
-							var x152 string
-							x152, vp143, err = odjsonrt.ParseStringWith(val142, vp143, sc)
+							var x102 string
+							x102, vp97, err = odjsonrt.ParseStringWith(val96, vp97, sc)
 							if err != nil {
 								return err
 							}
-							mv148 = x152
+							mv100 = x102
 						}
-						m146[sc.Make(k147)] = mv148
-						vp143 = odjsonrt.SkipSpace(val142, vp143)
-						if uint(vp143) >= uint(len(val142)) {
-							return odjsonrt.ErrSyntax(val142, vp143, "unexpected end of JSON input")
+						m98[sc.Make(k99)] = mv100
+						if uint(vp97) >= uint(len(val96)) || val96[vp97] <= ' ' {
+							vp97 = odjsonrt.SkipSpace(val96, vp97)
 						}
-						if val142[vp143] == ',' {
-							vp143++
+						if uint(vp97) >= uint(len(val96)) {
+							return odjsonrt.ErrSyntax(val96, vp97, "unexpected end of JSON input")
+						}
+						if val96[vp97] == ',' {
+							vp97++
 							continue
 						}
-						if val142[vp143] == '}' {
-							vp143++
+						if val96[vp97] == '}' {
+							vp97++
 							break
 						}
-						return odjsonrt.ErrSyntax(val142, vp143, "after object key:value pair")
+						return odjsonrt.ErrSyntax(val96, vp97, "after object key:value pair")
 					}
 				}
-				v.M = m146
+				v.M = m98
 			}
-			_ = vp143
+			_ = vp97
 		case 5:
-			var val153 jsontext.Value
-			val153, err = dec.ReadValue()
+			var val103 jsontext.Value
+			val103, err = dec.ReadValue()
 			if err != nil {
 				return err
 			}
-			vp154 := 0
-			if np155, ok156 := odjsonrt.ParseNull(val153, vp154); ok156 {
-				vp154 = np155
+			vp104 := 0
+			if uint(vp104+4) <= uint(len(val103)) && string(val103[vp104:vp104+4]) == "null" {
+				vp104 += 4
 				v.A = nil
 			} else {
-				var a157 any
-				a157, vp154, err = odjsonrt.ParseAnyWith(val153, vp154, sc)
+				var a105 any
+				a105, vp104, err = odjsonrt.ParseAnyWith(val103, vp104, sc)
 				if err != nil {
 					return err
 				}
-				v.A = a157
+				v.A = a105
 			}
-			_ = vp154
+			_ = vp104
 		case 6:
 			if odjsonrt.NextKind(dec) == 'n' {
 				if _, err = dec.ReadToken(); err != nil {
