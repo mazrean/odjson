@@ -153,7 +153,7 @@ func wantFlags(t reflect.Type, path ...string) (uintptr, bool) {
 // source for that release, then let .github/workflows/go-minor.yml — or the
 // same steps by hand — prove the layout and the self-tests still hold on that
 // toolchain. The declaration stays on one line; the workflow rewrites it.
-var verifiedGoMinors = []string{"go1.27"}
+var verifiedGoMinors = []string{"go1.27", "go1.28"}
 
 // goMinorVerified reports whether v, a runtime.Version() string, names one of
 // them. The spellings are "go1.27", "go1.27.1" and "go1.27rc1", so whatever
