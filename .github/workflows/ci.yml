@@ -15,14 +15,23 @@ concurrency:
 
 jobs:
   build:
-    name: Build & Test
+    name: Build & Test (Go ${{ matrix.go || 'go.mod' }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # go.mod names the oldest Go odjson supports, and is what consumers
+        # are held to; the SIMD kernels only exist from 1.28 on. A prerelease
+        # is "1.28.0-rc.1" in setup-go's spelling. Move this to "1.28" once
+        # it is released.
+        go: ["", "1.28.0-rc.1"]
     steps:
       - uses: actions/checkout@v7
 
       - uses: actions/setup-go@v7
         with:
-          go-version-file: go.mod
+          go-version: ${{ matrix.go }}
+          go-version-file: ${{ matrix.go == '' && 'go.mod' || '' }}
           cache-dependency-path: |
             **/go.sum
             **/go.work.sum
@@ -32,6 +41,14 @@ jobs:
 
       - name: go test
         run: go test -race ./...
+
+      # -race checks every load, so the kernels' reads past the end of a short
+      # string are compiled out of the run above.
+      - name: go test (no race detector)
+        run: go test ./odjsonrt/
+
+      - name: go test (odjson_safe)
+        run: go test -tags odjson_safe ./...
 
   lint:
     name: Lint

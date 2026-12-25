@@ -19,6 +19,11 @@ func TestDirectEnabled(t *testing.T) {
 	if !DirectEnabled() {
 		t.Fatalf("the direct path is disabled on the Go version it was verified against: %s", directReason)
 	}
+	// encoding/json's two halves come up on their own terms, and would fall
+	// back just as silently.
+	if !direct.v1 || !direct.v1dec {
+		t.Fatalf("the direct path is off under encoding/json: Marshal %v, Unmarshal %v", direct.v1, direct.v1dec)
+	}
 }
 
 // TestGoMinorVerified pins what the gate accepts, against a fixed list rather

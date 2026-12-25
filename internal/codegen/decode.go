@@ -20,9 +20,15 @@ var (
 func (c ctx) dataV() *ast.Ident { return id(c.data) }
 func (c ctx) posV() *ast.Ident  { return id(c.pos) }
 
-// skipSpace renders pos = odjsonrt.SkipSpace(data, pos).
-func (c ctx) skipSpace() ast.Stmt {
-	return assign(c.posV(), callRT("SkipSpace", c.dataV(), c.posV()))
+// skipSpace renders the skip over whitespace where there mostly is none:
+//
+//	if uint(pos) >= uint(len(data)) || data[pos] <= ' ' {
+//		pos = odjsonrt.SkipSpace(data, pos)
+//	}
+func (g *generator) skipSpace(b *block, c ctx) {
+	g.ifStmt(b, nil, bin(c.atEnd(), token.LOR, bin(c.at(), token.LEQ, chr(' '))), func(b *block) {
+		g.emit(b, assign(c.posV(), callRT("SkipSpace", c.dataV(), c.posV())))
+	})
 }
 
 // skipIndent renders the whitespace skip before an object member or an
@@ -44,9 +50,28 @@ func (g *generator) skipIndent(b *block, c ctx) {
 	})
 }
 
-// parseNull renders np, ok := odjsonrt.ParseNull(data, pos).
-func (c ctx) parseNull(np, ok *ast.Ident) ast.Stmt {
-	return assignN(token.DEFINE, []ast.Expr{np, ok}, callRT("ParseNull", c.dataV(), c.posV()))
+// ifNull renders the test for a null, which body finds already consumed:
+//
+//	if uint(pos+4) <= uint(len(data)) && string(data[pos:pos+4]) == "null" {
+//		pos += 4
+//
+// It is spelled out rather than left to odjsonrt.ParseNull, and skipSpace's
+// test to odjsonrt.SkipSpace, because the compiler stops inlining into a
+// function past a certain size, and the decoder of a struct with a few dozen
+// members is past it: each of the two was a call there, on every member.
+func (g *generator) ifNull(b *block, c ctx, body func(b *block)) *ast.IfStmt {
+	return g.ifStmt(b, nil, c.spelled("null"), func(b *block) {
+		g.emit(b, assignN(token.ADD_ASSIGN, []ast.Expr{c.posV()}, num(4)))
+		body(b)
+	})
+}
+
+// spelled renders the test for a literal at pos.
+func (c ctx) spelled(lit string) ast.Expr {
+	end := bin(c.posV(), token.ADD, num(int64(len(lit))))
+	return and(
+		bin(toUint(end), token.LEQ, toUint(call(id("len"), c.dataV()))),
+		bin(call(id("string"), slice(c.dataV(), c.posV(), end)), token.EQL, str(lit)))
 }
 
 // at renders data[pos].
@@ -82,22 +107,22 @@ func (g *generator) decErr(b *block, c ctx) {
 // c.v2 it follows encoding/json/v2: a null zeroes the struct and member names
 // match case-sensitively.
 func (g *generator) decodeStruct(b *block, s *analyzer.StructInfo, c ctx) {
-	np, ok, kp := id("np"), id("ok"), id("kp")
+	kp := id("kp")
 	seen, unknown, umark := id("seen"), id("unknown"), id("umark")
 	g.emit(b, varDecl("err", id("error")))
 	g.emit(b, assign(id("_"), errV))
-	g.emit(b, c.skipSpace())
-	g.ifStmt(b, c.parseNull(np, ok), ok, func(b *block) {
+	g.skipSpace(b, c)
+	g.ifNull(b, c, func(b *block) {
 		if c.v2 {
 			g.emit(b, assign(ptr(v), composite(typ(s.Expr))))
 		}
-		g.emit(b, ret(np, nilV))
+		g.emit(b, ret(p, nilV))
 	})
 	g.ifStmt(b, nil, bin(c.atEnd(), token.LOR, bin(c.at(), token.NEQ, chr('{'))), func(b *block) {
 		g.emit(b, ret(p, callRT("ErrType", data, p, str(s.Expr))))
 	})
 	g.emit(b, incr(p))
-	g.emit(b, c.skipSpace())
+	g.skipSpace(b, c)
 	g.ifStmt(b, nil, and(c.inRange(), bin(c.at(), token.EQL, chr('}'))), func(b *block) {
 		g.emit(b, ret(bin(p, token.ADD, num(1)), nilV))
 	})
@@ -192,10 +217,10 @@ func (g *generator) decodeStruct(b *block, s *analyzer.StructInfo, c ctx) {
 						g.emit(b, ret(kp, callRT("ErrDuplicateName", data, kp, key)))
 					})
 				})
-				g.emit(b, c.skipSpace())
+				g.skipSpace(b, c)
 				g.emit(b, assignN(token.ASSIGN, []ast.Expr{p, errV}, callRT("SkipValueV2", data, p, strict)))
 			} else {
-				g.emit(b, c.skipSpace())
+				g.skipSpace(b, c)
 				g.emit(b, assignN(token.ASSIGN, []ast.Expr{p, errV}, callRT("SkipValue", data, p)))
 			}
 			g.ifStmt(b, nil, bin(errV, token.NEQ, nilV), func(b *block) {
@@ -233,7 +258,7 @@ func (g *generator) decodeStruct(b *block, s *analyzer.StructInfo, c ctx) {
 			})
 		}
 		sep := func(b *block) {
-			g.emit(b, c.skipSpace())
+			g.skipSpace(b, c)
 			g.ifStmt(b, nil, c.atEnd(), func(b *block) {
 				g.emit(b, ret(p, c.errSyntax("unexpected end of JSON input")))
 			})
@@ -434,11 +459,9 @@ func (g *generator) allocSteps(b *block, f *analyzer.Field) {
 // decodeQuoted implements the ",string" tag option on the decoding side.
 func (g *generator) decodeQuoted(b *block, t *analyzer.Type, target ast.Expr, c ctx) {
 	if t.Kind == analyzer.KindPointer {
-		np, ok := id(g.tmp("np")), id(g.tmp("ok"))
-		g.emit(b, c.skipSpace())
-		s := g.ifStmt(b, c.parseNull(np, ok), ok, func(b *block) {
+		g.skipSpace(b, c)
+		s := g.ifNull(b, c, func(b *block) {
 			g.emit(b, assign(target, nilV))
-			g.emit(b, assign(c.posV(), np))
 		})
 		g.elseBlock(s, func(b *block) {
 			g.ifStmt(b, nil, bin(target, token.EQL, nilV), func(b *block) {
@@ -449,10 +472,9 @@ func (g *generator) decodeQuoted(b *block, t *analyzer.Type, target ast.Expr, c 
 		return
 	}
 
-	inner, sp, np, ok := id(g.tmp("inner")), id(g.tmp("sp")), id(g.tmp("np")), id(g.tmp("ok"))
-	g.emit(b, c.skipSpace())
-	s := g.ifStmt(b, c.parseNull(np, ok), ok, func(b *block) {
-		g.emit(b, assign(c.posV(), np))
+	inner, sp := id(g.tmp("inner")), id(g.tmp("sp"))
+	g.skipSpace(b, c)
+	s := g.ifNull(b, c, func(b *block) {
 		if c.v2 {
 			g.emit(b, assign(target, zeroLit(t)))
 		}
@@ -497,7 +519,7 @@ func (g *generator) decode(b *block, t *analyzer.Type, target ast.Expr, c ctx) {
 			c.trimmed = false
 			return
 		}
-		g.emit(b, c.skipSpace())
+		g.skipSpace(b, c)
 	}
 	// parseErr renders pos, err = odjsonrt.name(data, pos, args...).
 	parseErr := func(name string, args ...ast.Expr) ast.Stmt {
@@ -533,11 +555,9 @@ func (g *generator) decode(b *block, t *analyzer.Type, target ast.Expr, c ctx) {
 		g.decErr(b, c)
 		return
 	case analyzer.KindPointer:
-		np, ok := id(g.tmp("np")), id(g.tmp("ok"))
 		lead()
-		s := g.ifStmt(b, c.parseNull(np, ok), ok, func(b *block) {
+		s := g.ifNull(b, c, func(b *block) {
 			g.emit(b, assign(target, nilV))
-			g.emit(b, assign(c.posV(), np))
 		})
 		g.elseBlock(s, func(b *block) {
 			g.ifStmt(b, nil, bin(target, token.EQL, nilV), func(b *block) {
@@ -555,10 +575,8 @@ func (g *generator) decode(b *block, t *analyzer.Type, target ast.Expr, c ctx) {
 				// json/v2 does not call time.Time's UnmarshalJSON; it has
 				// its own codec for it, and that one zeroes on null where
 				// the method leaves the value alone.
-				np, ok := id(g.tmp("np")), id(g.tmp("ok"))
 				lead()
-				s := g.ifStmt(b, c.parseNull(np, ok), ok, func(b *block) {
-					g.emit(b, assign(c.posV(), np))
+				s := g.ifNull(b, c, func(b *block) {
 					g.emit(b, assign(target, composite(sel(id("time"), "Time"))))
 				})
 				g.elseBlock(s, func(b *block) {
@@ -574,10 +592,8 @@ func (g *generator) decode(b *block, t *analyzer.Type, target ast.Expr, c ctx) {
 			// encoding/json never hands a null to UnmarshalText; it leaves
 			// the value alone. json.Unmarshaler, in contrast, does receive
 			// the literal null, so only this branch skips it.
-			np, ok := id(g.tmp("np")), id(g.tmp("ok"))
 			lead()
-			s := g.ifStmt(b, c.parseNull(np, ok), ok, func(b *block) {
-				g.emit(b, assign(c.posV(), np))
+			s := g.ifNull(b, c, func(b *block) {
 				if c.v2 {
 					g.emit(b, assign(target, zeroLit(t)))
 				}
@@ -591,9 +607,7 @@ func (g *generator) decode(b *block, t *analyzer.Type, target ast.Expr, c ctx) {
 	}
 
 	lead()
-	np, ok := id(g.tmp("np")), id(g.tmp("ok"))
-	s := g.ifStmt(b, c.parseNull(np, ok), ok, func(b *block) {
-		g.emit(b, assign(c.posV(), np))
+	s := g.ifNull(b, c, func(b *block) {
 		if c.v2 {
 			g.emit(b, assign(target, zeroLit(t)))
 		} else if nullZero(t) {
@@ -607,17 +621,11 @@ func (g *generator) decode(b *block, t *analyzer.Type, target ast.Expr, c ctx) {
 		switch t.Kind {
 		case analyzer.KindBool:
 			// pos+n <= len(data) && string(data[pos:pos+n]) == lit
-			spelled := func(lit string) ast.Expr {
-				n := num(int64(len(lit)))
-				return and(
-					bin(toUint(bin(c.posV(), token.ADD, n)), token.LEQ, toUint(call(id("len"), c.dataV()))),
-					bin(call(id("string"), slice(c.dataV(), c.posV(), bin(c.posV(), token.ADD, n))), token.EQL, str(lit)))
-			}
-			s := g.ifStmt(b, nil, spelled("true"), func(b *block) {
+			s := g.ifStmt(b, nil, c.spelled("true"), func(b *block) {
 				g.emit(b, assign(target, id("true")))
 				g.emit(b, assignN(token.ADD_ASSIGN, []ast.Expr{c.posV()}, num(4)))
 			})
-			s = g.elseIf(s, nil, spelled("false"), func(b *block) {
+			s = g.elseIf(s, nil, c.spelled("false"), func(b *block) {
 				g.emit(b, assign(target, id("false")))
 				g.emit(b, assignN(token.ADD_ASSIGN, []ast.Expr{c.posV()}, num(5)))
 			})
@@ -780,7 +788,7 @@ func (g *generator) expectByte(b *block, c ctx, by byte, what string) {
 // separator emits the comma / closing bracket handling shared by arrays and
 // objects.
 func (g *generator) separator(b *block, c ctx, closing byte, what string) {
-	g.emit(b, c.skipSpace())
+	g.skipSpace(b, c)
 	g.ifStmt(b, nil, c.atEnd(), func(b *block) {
 		g.emit(b, c.fail(c.errSyntax("unexpected end of JSON input")))
 	})
@@ -800,7 +808,7 @@ func (g *generator) decodeSlice(b *block, t *analyzer.Type, target ast.Expr, c c
 	hint := g.takeCapHint()
 	g.expectByte(b, c, '[', t.Expr)
 	g.emit(b, define(s, slice(target, nil, num(0))))
-	g.emit(b, c.skipSpace())
+	g.skipSpace(b, c)
 	s0 := g.ifStmt(b, nil, and(c.inRange(), bin(c.at(), token.EQL, chr(']'))), func(b *block) {
 		g.emit(b, incr(c.posV()))
 	})
@@ -921,7 +929,7 @@ func (g *generator) decodeArray(b *block, t *analyzer.Type, target ast.Expr, c c
 	i, z := id(g.tmp("i")), id(g.tmp("z"))
 	g.expectByte(b, c, '[', t.Expr)
 	g.emit(b, define(i, num(0)))
-	g.emit(b, c.skipSpace())
+	g.skipSpace(b, c)
 	s0 := g.ifStmt(b, nil, and(c.inRange(), bin(c.at(), token.EQL, chr(']'))), func(b *block) {
 		g.emit(b, incr(c.posV()))
 	})
@@ -936,7 +944,7 @@ func (g *generator) decodeArray(b *block, t *analyzer.Type, target ast.Expr, c c
 					// array, where encoding/json silently pads or truncates.
 					g.emit(b, c.fail(callRT("ErrArrayLength", str(t.Expr), id("true"))))
 				} else {
-					g.emit(b, c.skipSpace())
+					g.skipSpace(b, c)
 					g.emit(b, assignN(token.ASSIGN, []ast.Expr{c.posV(), errV}, callRT("SkipValue", c.dataV(), c.posV())))
 					g.decErr(b, c)
 				}
@@ -975,14 +983,14 @@ func (g *generator) decodeMap(b *block, t *analyzer.Type, target ast.Expr, c ctx
 			g.emit(b, assign(seen, call(id("make"), mapType(id("string"), emptyStruct()))))
 		})
 	}
-	g.emit(b, c.skipSpace())
+	g.skipSpace(b, c)
 	s0 := g.ifStmt(b, nil, and(c.inRange(), bin(c.at(), token.EQL, chr('}'))), func(b *block) {
 		g.emit(b, incr(c.posV()))
 	})
 	g.elseBlock(s0, func(b *block) {
 		g.loop(b, func(b *block) {
 			g.emit(b, varDecl(k.Name, sliceType(id("byte"))))
-			g.emit(b, c.skipSpace())
+			g.skipSpace(b, c)
 			kp := id(g.tmp("kp"))
 			if c.strict {
 				g.emit(b, define(kp, c.posV()))
