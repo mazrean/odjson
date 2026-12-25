@@ -138,6 +138,11 @@ func skipStringStrict(data []byte, p int) (int, error) {
 // for a body that is not UTF-8.
 func scanStringStrict(data []byte, p int) (end int, hasEscape, nonASCII bool, err error) {
 	i := p + 1
+	if useSIMD {
+		if i = skipText(data, i); uint(i) < uint(len(data)) && data[i] == '"' {
+			return i + 1, false, false, nil
+		}
+	}
 	for uint(i) < uint(len(data)) {
 		// The run of ordinary ASCII is consumed a word at a time; the mask
 		// also stops at the first non-ASCII byte, which starts a run for
@@ -270,6 +275,11 @@ func hex4(s []byte, i int) (r rune, bad int) {
 // at the byte it names.
 func scanStringStrictInto(data []byte, p int, cache *StringCache) (body []byte, aliased, nonASCII bool, end int, err error) {
 	i := p + 1
+	if useSIMD {
+		if i = skipText(data, i); uint(i) < uint(len(data)) && data[i] == '"' {
+			return data[p+1 : i], true, false, i + 1, nil
+		}
+	}
 	for uint(i) < uint(len(data)) {
 		for i+8 <= len(data) {
 			w := load64(data, i)
@@ -352,6 +362,12 @@ func unescapeStrictFrom(data []byte, p, i int, nonASCII bool, cache *StringCache
 			return append(out, data[run:i]...), false, nonASCII, i + 1, nil
 		case c == '\\':
 			out = append(out, data[run:i]...)
+			if useSIMD {
+				if run, out = unescapeSIMD(data, i, out); run > i {
+					i = run
+					continue
+				}
+			}
 			i++
 			if uint(i) >= uint(len(data)) {
 				return nil, false, nonASCII, i, errUnexpectedEnd(i)
@@ -409,6 +425,12 @@ func unescapeStrictFrom(data []byte, p, i int, nonASCII bool, cache *StringCache
 			return nil, false, nonASCII, i, errChar(data, i, "in string literal")
 		case c >= utf8.RuneSelf:
 			nonASCII = true
+			if useSIMD {
+				if next := skipText(data, i); next > i {
+					i = next
+					continue
+				}
+			}
 			if next := skipNonASCII(data, i); next >= 0 {
 				i = next
 			} else if bytes.IndexByte(data[i:], '"') < 0 {
@@ -696,6 +718,11 @@ func SkipValueStrict(data []byte, p int) (int, error) {
 	}
 	switch c := data[p]; c {
 	case '{', '[':
+		if useSIMD {
+			if end := skipCompoundSIMD(data, p, true); end > 0 {
+				return end, nil
+			}
+		}
 		return skipCompoundStrict(data, p)
 	case '"':
 		return skipStringStrict(data, p)
@@ -849,10 +876,10 @@ func skipCompoundStrict(data []byte, p int) (int, error) {
 // for, including AllowDuplicateNames and AllowInvalidUTF8. Checking again in
 // that case would refuse what the caller explicitly allowed.
 
-// ParseStringV2 is [ParseStringStrict] under strict and [ParseStringWith]
-// otherwise. It is one body rather than a call to either, so that a string
-// on the direct path costs the generated decoder a single call.
-func ParseStringV2(data []byte, p int, c *StringCache, strict bool) (string, int, error) {
+// parseStringV2 is [ParseStringV2] without the kernel simd_amd64.go puts in
+// front of it. It is one body rather than a call to either of the two it
+// chooses between, so that a string costs one call less.
+func parseStringV2(data []byte, p int, c *StringCache, strict bool) (string, int, error) {
 	// A short string — the closing quote inside the word after the
 	// opening one, nothing to escape or validate before it — is the
 	// common case in a document of member values, and it is taken here,

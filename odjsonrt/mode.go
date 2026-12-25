@@ -172,6 +172,16 @@ func appendQuotedStream(dst []byte, src []byte, quoted bool) []byte {
 	if quoted {
 		dst = append(dst, '"')
 	}
+	if useSIMD && len(src) > 0 {
+		if out, ok := appendBodyWhole(dst, src, false, false); ok {
+			if quoted {
+				out = append(out, '"')
+			}
+			return out
+		} else {
+			dst = out
+		}
+	}
 	start := 0
 	for i := 0; i < len(src); {
 		// Two words per iteration: the loads are independent, so the CPU
@@ -296,7 +306,39 @@ func appendStringBodyChecked(dst []byte, src []byte, m StringMode) ([]byte, erro
 	mark := len(dst)
 	n := mark
 	i := 0
-	if len(src) >= longStringCopy {
+	if useSIMD && len(src) <= 2*simdBody {
+		// Nearly every string ends here.
+		if cap(dst)-n < 2*simdBody {
+			dst = slices.Grow(dst, 2*simdBody)
+		}
+		if appendPlainSIMD(dst[:cap(dst)], n, src, false) {
+			return dst[:n+len(src)], nil
+		}
+	}
+	if useSIMD {
+		if len(src) <= simdBody {
+			if appendShortSIMD(dst[:cap(dst)], n, src, false, false) == bodyDone {
+				return dst[:n+len(src)], nil
+			}
+		} else {
+			for {
+				if cap(dst)-n < len(src)-i+simdSlack {
+					dst = slices.Grow(dst[:n], len(src)-i+2*simdSlack)
+				}
+				var st bodyStatus
+				n, i, st = appendBodySIMD(dst[:cap(dst)], n, src, i, false, false)
+				if st == bodyDone {
+					return dst[:n], nil
+				}
+				if st == bodyInvalid {
+					return dst[:mark], ErrInvalidUTF8
+				}
+				if st == bodyScalar {
+					break
+				}
+			}
+		}
+	} else if len(src) >= longStringCopy {
 		// A long string is judged first and copied after: the words are
 		// read without a store each, and the clean prefix — the whole of
 		// most long strings — goes in one memmove, which moves thirty-two
@@ -534,6 +576,16 @@ func swarHTMLOnly(w uint64) uint64 {
 func appendQuotedV2HTML(dst []byte, src []byte, quoted bool) []byte {
 	if quoted {
 		dst = append(dst, '"')
+	}
+	if useSIMD && len(src) > 0 {
+		if out, ok := appendBodyWhole(dst, src, true, true); ok {
+			if quoted {
+				out = append(out, '"')
+			}
+			return out
+		} else {
+			dst = out
+		}
 	}
 	start := 0
 	for i := 0; i < len(src); {
