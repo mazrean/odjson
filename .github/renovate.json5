@@ -9,6 +9,9 @@
 
   timezone: "Asia/Tokyo",
 
+  // Let a release age for 7 days so a yanked or hijacked one is not picked up.
+  minimumReleaseAge: "7 days",
+
   // Three Go modules — `.`, `tools/` and `bench/` — joined by two workspaces:
   // `go.work` (`.` + `./tools`) at the root and `bench/go.work` (`use .`).
   // Renovate has no go.work support: it neither reads the file nor writes
