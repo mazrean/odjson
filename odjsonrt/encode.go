@@ -83,6 +83,16 @@ func appendQuoted(dst []byte, src []byte, escapeHTML, quoted bool) []byte {
 	if quoted {
 		dst = append(dst, '"')
 	}
+	if useSIMD && len(src) > 0 {
+		if out, ok := appendBodyWhole(dst, src, escapeHTML, true); ok {
+			if quoted {
+				out = append(out, '"')
+			}
+			return out
+		} else {
+			dst = out
+		}
+	}
 	start := 0
 	for i := 0; i < len(src); {
 		// A word at a time, as ModeV2HTML's appender does: the mask stops

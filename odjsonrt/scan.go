@@ -41,8 +41,8 @@ func SkipIndent(data []byte, p int) int {
 	return p
 }
 
-// skipSpaceSlow consumes an actual run of whitespace.
-func skipSpaceSlow(data []byte, p int) int {
+// skipSpaceWords is skipSpaceSlow without vectors.
+func skipSpaceWords(data []byte, p int) int {
 	// An indented document is mostly a newline followed by a run of
 	// spaces. Two words cover a run of up to sixteen, and the length is
 	// computed rather than branched on: the lowest lane that differs from
@@ -93,6 +93,11 @@ var spaceSet = func() (t [256]bool) {
 // just past it. Leading whitespace must already have been consumed. The scan
 // is iterative and rejects documents nested deeper than [MaxDepth].
 func SkipValue(data []byte, p int) (int, error) {
+	if useSIMD && uint(p) < uint(len(data)) && (data[p] == '{' || data[p] == '[') {
+		if end := skipCompoundSIMD(data, p, false); end > 0 {
+			return end, nil
+		}
+	}
 	var inline [inlineDepth]byte
 	stack := inline[:0]
 
@@ -217,9 +222,14 @@ func scanKey(data []byte, p int) (int, error) {
 // scanString scans the JSON string literal that starts at p (which must hold a
 // double quote) and returns the index just past the closing quote. hasEscape
 // reports whether the literal contains a backslash escape and nonASCII whether
-// it contains any byte >= 0x80.
+// it contains a byte >= 0x80 that has not been found to be valid UTF-8 already.
 func scanString(data []byte, p int) (end int, hasEscape, nonASCII bool, err error) {
 	i := p + 1
+	if useSIMD {
+		if i = skipText(data, i); uint(i) < uint(len(data)) && data[i] == '"' {
+			return i + 1, false, false, nil
+		}
+	}
 	for uint(i) < uint(len(data)) {
 		// Consume runs of ordinary characters a word at a time. The mask also
 		// locates the byte that ended the run, so a short string costs one

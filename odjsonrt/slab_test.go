@@ -1,3 +1,5 @@
+//go:build !odjson_safe
+
 package odjsonrt
 
 import (

@@ -46,9 +46,9 @@ signatures, the semantics, the measurements, the chart — lives in
 `docs/internals.md`. Do not re-expand it into the READMEs.
 
 **Measured** (`bench/direct`, identical bytes, one row per process): against
-`encoding/json`, `UnmarshalT` is −66% on all three payloads, because v1's
-flags keep `UnmarshalJSONFrom` off the direct path and `UnmarshalT` has no
-flags to honour. Against `encoding/json/v2`, which already takes that route,
+`encoding/json`, `UnmarshalT` was −66% on all three payloads while v1's flags
+kept `UnmarshalJSONFrom` off the direct path; since the Go 1.28 round they do
+not, and a short run on go1.27.3 reads −47% / −42% / −59%. Against `encoding/json/v2`, which already takes that route,
 only the entry point is left — a flat 50–140 ns, so `twitter` is level
 (p=0.394) and `small` is −24%. `AppendT` into a caller's buffer is
 1.8×–2.7× with no allocation at all, and is the encode story; `MarshalT` and
@@ -71,8 +71,9 @@ pins exactly that, and pins `UnmarshalT` against `encoding/json/v2`'s
 (2.6-4.6x faster on all six measurements: encode and decode of sonic's own
 `twitter`, `medium` and `small` inputs) and `encoding/json` (3.3-3.7x on
 the three encodes, since the direct path learned v1's coder flags, and
-1.2-1.7x on the three decodes, which stay on the public API path because
-v1's flags allow what the strict parsers refuse). `github.com/bytedance/sonic` and
+1.2-1.7x on the three decodes, as measured on go1.27.1; the Go 1.28 round put
+those on the direct path too and reads 2.1-2.4x on go1.28rc1, see "The Go 1.28
+round" in `docs/internals.md`). `github.com/bytedance/sonic` and
 `github.com/goccy/go-json` honour the v1 interfaces too and the generated code
 is correct under them, but odjson does **not** make them faster: it wins only
 sonic's small unmarshal row (1.19x in `bench/ab`; sonic's medium unmarshal
@@ -194,9 +195,10 @@ costs nothing) and a per-name duplicate check that put 1.3x out of reach (see
 "The direct path" and "What the decode side pays" in `docs/internals.md`).
 Under `encoding/json`'s flags the encoder writes `odjsonrt.ModeV2HTML`, which
 is byte for byte what that call's reformat made of the public path's output;
-its decode stays on the public path, because those flags allow what the
-strict parsers refuse. It is gated to the Go minor version it was verified
-against (1.27), checked by type at init, self-tested through json/v2 and
+its decode runs the lenient parsers (`strict` false) over the decoder's
+buffer, which is right only because json/v2 validates the whole input before
+the first method under those flags — the self test checks that it still does.
+It is gated to the Go minor versions it was verified against (1.27, 1.28), checked by type at init, self-tested through json/v2 and
 encoding/json before use, and compiled out by `-tags odjson_safe`; every
 generated method keeps the public API path as its fallback. **On a new Go minor,
 re-verify the layout against `jsontext`'s source and add that minor to
@@ -218,6 +220,33 @@ are matched case-sensitively). `odjsonrt.StringMode` is what selects between the
 two; it is threaded through every generated `odjsonAppend`. Changing that
 threading changes observable output, so `internal/testfixture/v2parity` and
 `internal/testfixture/suitev2` must stay green.
+
+**SIMD** (Go 1.28, amd64): `odjsonrt/simd_amd64.go` and `skip_amd64.go`, on
+`simd/archsimd`, behind `go1.28 && goexperiment.simdstable && amd64 &&
+!odjson_safe`, with `useSIMD` (AVX2) and `useSIMD512` chosen at run time and
+`simd_none.go` as the stub everywhere else. The rules that keep them honest:
+
+- A kernel finishes or hands back; it never reports an error. The scalar code
+  judges again from the start, so messages and offsets have one source, and it
+  stays complete: it is what 1.27, arm64 and `odjson_safe` run.
+- A new kernel needs a `TestSIMD*` case against the scalar code under every
+  tier, short inputs included: a two byte string is what broke the first
+  version, and only the exhaustive case saw it.
+- `archsimd` names the CPU feature of every method, and some for 256 bit
+  vectors need AVX-512 (moving a 16 bit mask into a register does). A
+  development machine that has it will not tell; `TestSIMDNeedsOnlyAVX2`
+  does, from the disassembly.
+- Do not branch on a length that a document's strings straddle, and check
+  `bench/shapes` rather than the three payloads alone: that is where such a
+  branch showed (`page-*`, up to 11% slower at the same instruction count).
+- `go.mod` stays at `go 1.27`: raising it would force 1.28 on every importer.
+
+1.28 was verified on **rc1**. When 1.28.0 is out, diff its `encoding/json`
+against rc1's and move the CI leg to it; `go-minor.yml` will not do it, since
+the minor is already in the gate. `bench/`'s sonic rows cannot be measured on
+1.28 until sonic supports it (it falls back to `encoding/json`), so the
+comparison tables stay on 1.27 and `TestGeneratedMatchesReflection` and
+`TestShapes` fail there for sonic.
 
 Generation strategy:
 
@@ -412,7 +441,7 @@ introduce `-X`/`ldflags` version injection, and do not disable `-buildvcs`.
 
 Four workflows, all under `.github/workflows/`:
 
-- `ci.yml` — build, test, lint, the `apicompat` gate, and a compile-only pass
+- `ci.yml` — build and test (on `go.mod`'s Go and on 1.28), lint, the `apicompat` gate, and a compile-only pass
   over the `bench/` module.
 - `bench.yml` — runs `bench/plain`, `bench/gen`, `bench/easyjson` and
   `bench/gojay` on the PR head, renders the

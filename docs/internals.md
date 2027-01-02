@@ -303,10 +303,10 @@ legacy error reporting, and so on), which the direct path used to decline, so
 an unchanged `json.Marshal` call site was 4% behind reflection on `twitter`
 while `json.Unmarshal` was 1.2×–1.6× ahead; the path now recognises that word
 and writes `ModeV2HTML` (see "The direct path"), and the encode rows read
-**3.45× on both payloads**. The decode rows still measure the public API path, because
-`encoding/json`'s flags allow what the strict parsers refuse, and that is the
-whole of the remaining difference between the two standard library columns
-above.
+**3.45× on both payloads**. The decode rows of the
+tables above still measure the public API path, which is what `encoding/json`
+took when they were run; since the Go 1.28 round it is on the direct path too
+(see "The Go 1.28 round").
 
 **How the `twitter` encode caught sonic, and passed it.** That payload is
 dominated by `interface{}` fields, which no amount of code generation can turn
@@ -402,7 +402,7 @@ the public API inside the real calls: at the top level, as an array element
 and as an object member value, checking each time that the state machine's
 entry reads as `jsontext`'s source says (object bit, namespace bits, a count
 that the value raises by exactly one). The generated methods then ask
-`BeginDirectEncodeMode` / `BeginDirectDecodeAt` whether the situation is one
+`BeginDirectEncodeMode` / `BeginDirectDecodeMode` whether the situation is one
 of the learned ones:
 
 - a **buffered** coder (`json.Marshal` to bytes, `json.Unmarshal` from
@@ -418,7 +418,7 @@ Depth is not a condition. Under those flags `jsontext`'s rule for one value is
 the same everywhere: a `:` before it after a name, a `,` after an earlier
 element or member, one more on the innermost entry's count afterwards, and
 nothing else in the coder changes. So `BeginDirectEncodeMode` hands back the
-buffer with that delimiter already appended, and `BeginDirectDecodeAt` hands
+buffer with that delimiter already appended, and `BeginDirectDecodeMode` hands
 back the input with the offset of the value's first byte — past the
 delimiter the decoder's own `PeekKind` consumed when the caller peeked (slice
 elements), or past the one it consumes itself otherwise (map values, struct
@@ -438,15 +438,18 @@ throughout, since `MarshalJSONTo` has always followed those under either
 library. `UnmarshalJSONFrom` parses the decoder's unread input with the byte
 oriented `odjsonParseV2`, which validates everything `jsontext` would have:
 grammar, UTF-8, unpaired surrogates and duplicate names at every depth. Then
-the coder is advanced past the value. `encoding/json`'s decode stays on the
-public path: its flags allow invalid UTF-8 and duplicate names, which the
-strict parsers refuse, and `TestLenientOptionsReachTheFallback` holds it
-there. In every other situation — an `io.Writer` / `io.Reader`, any option —
+the coder is advanced past the value. Under `encoding/json`
+the same parser runs with `strict` false. Its flags allow invalid UTF-8 and
+duplicate names, which the strict parsers refuse, but they also have
+`json/v2` validate the whole input before it calls the first method
+(`CheckNextValue`, from `ReportErrorsWithLegacySemantics`), so there is
+nothing left to check; the self test requires that no method runs on an
+input that is not a document. `TestV1UnmarshalMatchesReadPath` holds the
+result to the public path's. In every other situation — an `io.Writer` / `io.Reader`, any option —
 the methods take the public API path documented below, unchanged.
 
 It is guarded three times over: the layout lookup and type checks at init, a
-gate on the Go minor version it was verified against (1.27; a newer toolchain
-gets the public API path until the layout is re-verified), and a self test at
+gate on the Go minor version it was verified against (1.27 and 1.28; a newer toolchain gets the public API path until the layout is re-verified), and a self test at
 init that runs the direct path through `json/v2` and `encoding/json`, at the
 top level and nested in a slice, a map and a struct, and compares its answers
 with the public API's, including the refusal of trailing data, truncated and
@@ -464,8 +467,9 @@ What it is worth (`bench/ab`, medians of 5): `json/v2` goes from
 Marshal `twitter` / Marshal `small` / Unmarshal `twitter` / Unmarshal `small`,
 with one allocation per encode; `encoding/json`, whose encode never had the
 path before it learned that library's flag word, goes from
-1.01× / 1.30× on the two marshals to **3.64× / 3.99×**, while its unmarshals
-stay on the public path at 1.28× / 1.66×.
+1.01× / 1.30× on the two marshals to **3.64× / 3.99×**. Its unmarshals were
+on the public path then, at 1.28× / 1.66×; "The Go 1.28 round" has what
+taking them off it is worth.
 
 ## What the decode side pays, and what was removed
 
@@ -681,7 +685,7 @@ What did not hold, and what was done about it:
   now recognises that word and writes `ModeV2HTML`, which is what the
   reformat made of the public path's bytes. `twitter` reads 3.57×, `small`
   3.90×, the `text-*` rows 1.06–1.85×, and every v1 encode row is now above
-  1×. v1 *decode* stays on the public path — its flags allow invalid
+  1×. v1 *decode* stayed on the public path at the time — its flags allow invalid
   UTF-8 and duplicate names, which the strict parsers refuse — so those rows
   are unchanged, `text-escaped` (0.87×) and `numbers` (0.91×) among them
   (`numbers` has since moved to 1.16×, by the canada round's parser, which
@@ -1380,7 +1384,11 @@ it shows (−17.5% encode, −19.9% decode); `twitter` is where it disappears
 (2 µs in 395). A `-direct` function is worth reaching for on small values in a
 hot loop, and worth nothing on a large document.
 
-**The decode side is the exception, and the reason is v1's flags.** Under
+**The decode side is the exception, and the reason was v1's flags.** (Since
+the Go 1.28 round they no longer keep the decode off the direct path: json/v2's
+validating pass is what is left of the gap, which a short run of six on
+go1.27.3 put at −47% / −42% / −59%. The rest of this paragraph and the table
+above are from before it.) Under
 `encoding/json` the generated `UnmarshalJSONFrom` cannot take the direct path
 — those flags allow what the strict parsers refuse — so it stays on the public
 API path and pays for it. `UnmarshalT` has no flags to honour, so it goes
@@ -3002,6 +3010,113 @@ carry a collector's share of about 10%, and the ratio does not move
 allocation and the collector is about 33 ns: the five carves and the
 writes into a zeroed object. Neither is a lever that reaches "clearly
 ahead" through `json.Unmarshal`.
+
+### The Go 1.28 round
+
+Go 1.28 makes `simd` and `simd/archsimd` part of the standard library. This
+round took odjson to that release and put vectors where they pay. Measured
+2026-12-25 with go1.28rc1 on the Ryzen 9 7950X (AVX2 and AVX-512); medians of
+nine interleaved runs over three `-randlayout` builds. "Before" is the tree
+this round started from with its gate opened to 1.28, "after" is this round's:
+
+| | plain library | before | after | after against plain |
+| --- | ---: | ---: | ---: | ---: |
+| `encoding/json` Marshal `twitter` | 1× | −62.3% | −69.8% | 3.3× |
+| `encoding/json` Marshal `medium` | 1× | −63.4% | −65.5% | 2.9× |
+| `encoding/json` Marshal `small` | 1× | −61.1% | −64.2% | 2.8× |
+| `json/v2` Marshal `twitter` | 1× | −66.8% | −70.8% | 3.4× |
+| `json/v2` Marshal `medium` | 1× | −67.6% | −69.4% | 3.3× |
+| `json/v2` Marshal `small` | 1× | −63.6% | −66.1% | 2.9× |
+| `encoding/json` Unmarshal `twitter` | 1× | −26.7% | −53.8% | 2.2× |
+| `encoding/json` Unmarshal `medium` | 1× | −14.9% | −51.3% | 2.1× |
+| `encoding/json` Unmarshal `small` | 1× | −38.1% | −57.6% | 2.4× |
+| `json/v2` Unmarshal `twitter` | 1× | −66.2% | −70.9% | 3.4× |
+| `json/v2` Unmarshal `medium` | 1× | −60.5% | −65.4% | 2.9× |
+| `json/v2` Unmarshal `small` | 1× | −72.6% | −73.2% | 3.7× |
+
+On go1.27.3, which has no vectors, the three `encoding/json` decodes are
+−32.6% / −38.5% / −25.6% against the tree before, and the other nine rows are
+level. There is no row against sonic: the version `bench/go.mod` pins does not support Go
+1.28 and falls back to `encoding/json` there, which is also why
+`TestGeneratedMatchesReflection` and `TestShapes` in `bench/` fail on 1.28 for
+their sonic entries, before this round as after it. The measured tables at the
+top of this page are Go 1.27.1's and were not re-run.
+
+**What a release does to an unverified odjson.** With the gate shut, go1.28rc1
+runs the same generated code 2.3–4.8× slower. `jsontext`'s source was read
+against 1.27's before widening it: `state.go` and the flag words are
+unchanged; a coder reset over a reader or a writer now always holds a non-nil
+one, which the direct path declines as before; the rest is error text and the
+encoder's buffer handover.
+
+**The largest win is not a vector.** Under `encoding/json` json/v2 validates
+the whole input before calling a method, and odjson then had `jsontext` read
+every member again. It now parses the validated bytes on the direct path. The
+error for a value that does not fit keeps its type and text, and its offset is
+now the document's, where it
+used to depend on how the value had been read.
+
+**The kernels.** `archsimd`, whose types have a fixed width, rather than the
+portable `simd`: that one is compiled once per width behind a dispatching
+wrapper that does not inline, and a string is too short to pay for a call.
+Each kernel either finishes or hands the value back, and the scalar code
+judges what is handed back from its start, so every error and offset comes
+from one place.
+
+- *Encoding a string.* Up to 32 bytes are one load, one store and one
+  comparison; up to 64, two that overlap. Text that is not ASCII is validated
+  with Keiser and Lemire's three-table lookup in the same pass.
+- *Decoding a string.* The vector is stored at the slab's tail as it is
+  tested, and kept if the first byte of interest is the closing quote. Escapes
+  are decoded in one loop with the runs between them.
+- *Skipping a value.* `skip_amd64.go` turns blocks into token positions the
+  way simdjson does, checks the grammar over them, and compares the hashes of
+  an object's names sixteen at a time instead of filtering them one by one.
+  With AVX-512 a block is one register, and `VPCOMPRESSB` extracts the
+  positions.
+
+**What had to be measured to be believed**, in cycles read from the
+performance counters, which tell a 1% change from noise in seconds:
+
+- *A branch at sixteen bytes cost more than the vectors saved.* The first
+  encode kernel left strings under sixteen bytes to the scalar loop, and every
+  `page-*` shape got 3–11% slower with the instruction count level: their
+  names are ten to twenty-five bytes long, and the branch was a coin toss.
+  Loading 32 bytes whatever the length, and shifting the ones past the end out
+  of the mask, turned those rows into 3–10% wins. The load goes past the
+  string only inside its own page, as `bytealg` does, and never in a build
+  with a sanitizer.
+- *An AVX2 bitmap alone made the skip no faster than words* (111 µs against
+  110). Extracting positions bit by bit was half of it. AVX-512 took that to a
+  third of the cycles; keeping the member loop in registers, in a function of
+  its own, took as much again. With the AVX-512 tier
+  forced off, `json/v2` decodes `twitter` 7% faster than before rather than
+  17%, `skip` is level rather than 6% faster, and the rows that skip little
+  read the same on both.
+- *Restarting the string scan after every escape* cost `text-escaped` 49% on
+  decode; the fused loop reads −11 to −13% instead.
+- *One call per line of indentation* (`SkipLine`) in place of the two inlined
+  helpers was within 1.5% either way on every row, and was dropped. Spelling
+  the tests for a null and for whitespace in the generated code was kept
+  (−1.7% `twitter`, −3.7% `medium`): a decoder with some forty members is past
+  the size at which the compiler stops inlining into it, and each had become a
+  call per member.
+
+Over the 27 synthetic and reference shapes and the characteristic ones, in
+cycles against the tree before: decoding text under `json/v2` is −41% to
+−57%, records of short strings −44% to −47%, pages −7% to −17%; encoding text
+is −12% to −69%, pages level to −9%. `text-escaped` encodes 6–12% slower under
+`json/v2`, a mispredicted branch per escape on either path; numbers,
+booleans and nesting have no kernel and are level.
+
+**What is not covered.** arm64 and wasm have `archsimd` types in 1.28 too, and
+no kernel here: nothing was available to measure one on.
+`GOEXPERIMENT=nosimdstable` and `-tags odjson_safe` compile the kernels out.
+`TestSIMD*` in `odjsonrt` holds every tier the machine has to the scalar code,
+and `TestSIMDNeedsOnlyAVX2` disassembles the package: on a machine with
+AVX-512 a stray instruction of it in the AVX2 tier runs and says nothing, and
+one did (`Mask16x16.ToBits` is `VPMOVW2M`) until that was looked for. No
+AVX2-only machine or emulator was at hand to run the tier on.
 
 ## Measurement notes
 

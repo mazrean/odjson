@@ -74,11 +74,13 @@ The method and the assumptions behind it are written up in [bench/README.md](./b
 </details>
 
 > [!IMPORTANT]
-> odjson depends heavily on the internals of `encoding/json/v2` and `encoding/jsontext`. On any Go minor version other than the one it has been verified against (Go 1.27), the acceleration disables itself and the speed drops. Deleting the generated file also stops all of it immediately.
+> odjson depends heavily on the internals of `encoding/json/v2` and `encoding/jsontext`. On any Go minor version other than the one those it has been verified against (Go 1.27 and 1.28), the acceleration disables itself and the speed drops. Deleting the generated file also stops all of it immediately.
 
 ## Requirements
 
 Go 1.27 or newer. Generated files import `encoding/json/jsontext`, so they do not compile on 1.26 and older.
+
+On Go 1.28 and amd64, strings and skipped values go through AVX2 (and, where the CPU has it, AVX-512) kernels written with the standard library's `simd/archsimd`. There is nothing to turn on; other toolchains and CPUs run the portable code. The figures above are Go 1.27's.
 
 `encoding/json` benefits too, since 1.27 implements it on top of `encoding/json/v2` internally, but odjson is tuned to get the most out of `encoding/json/v2`, which is the recommended way to use it.
 

@@ -356,22 +356,25 @@ func (g *generator) structCodec(s *analyzer.StructInfo) {
 			g.emit(b, varDecl("err", id("error")))
 			g.comment(b,
 				"// Under a plain json.Unmarshal the value is parsed straight out of",
-				"// the decoder's buffer at any depth; see odjsonrt.BeginDirectDecodeAt",
-				"// for what qualifies. Nobody has validated those bytes, so",
-				"// odjsonParseV2 rejects what jsontext would have.")
+				"// the decoder's buffer at any depth; see odjsonrt.BeginDirectDecodeMode",
+				"// for what qualifies. Where nobody has validated those bytes yet,",
+				"// strict has odjsonParseV2 reject what jsontext would have.")
 			s := g.ifStmt(b,
-				assignN(token.DEFINE, []ast.Expr{data, p, id("ok")}, callRT("BeginDirectDecodeAt", decV)),
+				assignN(token.DEFINE, []ast.Expr{data, p, id("strict"), id("ok")}, callRT("BeginDirectDecodeMode", decV)),
 				id("ok"),
 				func(b *block) {
 					end := id("end")
 					g.emit(b, varDecl("end", id("int")))
-					g.ifStmt(b,
+					parsed := g.ifStmt(b,
 						assignN(token.ASSIGN, []ast.Expr{end, errV},
-							call(sel(v, "odjsonParseV2"), data, p, sc, id("true"))),
+							call(sel(v, "odjsonParseV2"), data, p, sc, id("strict"))),
 						bin(errV, token.EQL, nilV),
 						func(b *block) {
 							g.emit(b, expr(callRT("EndDirectDecodeAt", decV, p, end)))
 						})
+					g.elseBlock(parsed, func(b *block) {
+						g.emit(b, assign(errV, callRT("FailDirectDecode", decV, data, p, id("strict"), errV)))
+					})
 				})
 			g.elseBlock(s, func(b *block) {
 				g.emit(b, assign(errV, call(sel(v, "odjsonParseFrom"), decV, sc)))

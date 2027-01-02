@@ -103,6 +103,86 @@ func TestNestedUnmarshalMatchesReadPath(t *testing.T) {
 	}
 }
 
+// TestV1UnmarshalMatchesReadPath holds what an encoding/json Unmarshal decodes
+// on the direct path, where the bytes are read as ones encoding/json has
+// already validated, to what the same options decode from a reader, which is
+// never on it: for the documents themselves, for ones past the size a value
+// is read whole at, with the invalid UTF-8 and the duplicate names those
+// options allow, and with any single byte of them replaced.
+func TestV1UnmarshalMatchesReadPath(t *testing.T) {
+	if !odjsonrt.DirectEnabled() {
+		t.Skip("direct path disabled")
+	}
+	accepted, refused := 0, 0
+	check := func(doc string, fill bool) {
+		t.Helper()
+		var direct, read nest[gen.Zoo]
+		if fill {
+			for _, v := range []any{&direct, &read} {
+				if err := jsonv2.Unmarshal([]byte(`{"v":`+filled+`,"p":`+filled+`,"s":[`+filled+`],"m":{"a":`+filled+`}}`), v); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		errD := jsonv1.Unmarshal([]byte(doc), &direct)
+		errR := jsonv2.UnmarshalRead(strings.NewReader(doc), &read, jsonv1.DefaultOptionsV1())
+		if (errD != nil) != (errR != nil) {
+			t.Fatalf("%q: acceptance: Unmarshal=%v UnmarshalRead=%v", doc, errD, errR)
+		}
+		// A value of the wrong type is not the end of an encoding/json decode:
+		// what it leaves behind, and where, is part of the answer.
+		var te *odjsonrt.TypeError
+		if errors.As(errR, &te) && (errD.Error() != errR.Error() || !reflect.DeepEqual(direct, read)) {
+			t.Fatalf("%q:\n Unmarshal:     %v %+v\n UnmarshalRead: %v %+v", doc, errD, direct, errR, read)
+		}
+		if errD != nil {
+			refused++
+			return
+		}
+		accepted++
+		if !reflect.DeepEqual(direct, read) {
+			t.Fatalf("%q:\n Unmarshal:     %+v\n UnmarshalRead: %+v", doc, direct, read)
+		}
+		// The four methods' other v1 entry point reads values the same way.
+		var dec nest[gen.Zoo]
+		if err := jsonv1.NewDecoder(strings.NewReader(doc)).Decode(&dec); err != nil {
+			t.Fatalf("%q: Decoder: %v", doc, err)
+		}
+		if !fill && !reflect.DeepEqual(direct, dec) {
+			t.Fatalf("%q:\n Unmarshal: %+v\n Decoder:   %+v", doc, direct, dec)
+		}
+	}
+	long := `{"s":[` + strings.Repeat(filled+",\n", 12) + `{}],"v":` + filled + `}`
+	docs := append(nestedDocs(), long,
+		`{"v":{"string":"a\xffb","string":"twice"},"v":{"int":1,"int":2}}`,
+		`{"v":{"map":{"a":1,"a":2},"any":{"x":"\xff","x":1},"strings":["\ud800"]}}`,
+		`{"v":{"slice":[1,2`, `{"v":{"int":"x"},"p":{"int":1}}`, `{"s":[{"array":[1]}]}`, `{"v":[]}`, `{"v":{}} x`)
+	for _, doc := range []string{
+		`{"v":{"int":1,"bool":3,"string":"after"},"p":{"int":1}}`,
+		`{"s":[{"int":1},{"int":"x","string":"y"},{"int":3}],"p":{"int":2}}`,
+		`{"m":{"a":{"int":[]},"b":{"int":4}},"p":{"int":2}}`,
+		`{"v":{"nesteds":[{"id":1},{"id":"x"}]},"p":{"int":2}}`,
+	} {
+		docs = append(docs, doc, strings.Replace(doc, ":{", ":{"+strings.Repeat(" ", 5000), 1))
+	}
+	for _, doc := range docs {
+		check(doc, false)
+		check(doc, true)
+	}
+	const swaps = "\"\\{}[],: 0-n\x01\xff"
+	for i := range len(filled) {
+		for j := range len(swaps) {
+			check(`{"v":`+filled[:i]+swaps[j:j+1]+filled[i+1:]+`}`, false)
+		}
+	}
+	for i := 0; i < len(long); i += 7 {
+		check(long[:i]+swaps[i%len(swaps):i%len(swaps)+1]+long[i+1:], false)
+	}
+	if accepted < 100 || refused < 100 {
+		t.Errorf("%d documents accepted and %d refused: the comparison is one-sided", accepted, refused)
+	}
+}
+
 func TestNestedMarshalMatchesWritePath(t *testing.T) {
 	if !odjsonrt.DirectEnabled() {
 		t.Skip("direct path disabled")
